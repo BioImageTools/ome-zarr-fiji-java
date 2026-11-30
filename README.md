@@ -27,6 +27,7 @@
         - [Multi-resolution vs. single-resolution](#multi-resolution-vs-single-resolution)
         - [Supported OME-Zarr versions](#supported-ome-zarr-versions)
         - [Read channel information from OME-Zarr metadata](#read-channel-information-from-ome-zarr-metadata)
+        - [Label images](#label-images)
         - [Dual dataset view](#dual-dataset-view)
 - [Known issues](#known-issues)
 - [Example data](#example-data)
@@ -268,7 +269,7 @@ Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
 | Zipped OME-Zarr archives (`.ozx`)                                    | ✓ zarr-java backend only                                                            |
 | `multiscales` metadata: resolution levels, axis scales, units        | ✓                                                                                   |
 | `omero` metadata: channel names, colors, contrast limits, time point | ✓ BigDataViewer only, see [below](#read-channel-information-from-ome-zarr-metadata) |
-| Labels                                                               | ✗                                                                                   |
+| Labels                                                               | ✓ see [below](#label-images)                                                        |
 | High-content screening (HCS): plates and wells                       | ✗                                                                                   |
 | bioformats2raw layout (several images in one Zarr)                   | ✗                                                                                   |
 | Scenes (OME-Zarr v0.6)                                               | ✗                                                                                   |
@@ -281,6 +282,27 @@ Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
 * Works only when a multi-resolution OME-Zarr is drag & dropped / copy & pasted and opened in BigDataViewer.
 
 ![bdv_channel_information.png](doc/readme/bdv_channel_information.png)
+
+### Label images
+
+An image's label images (its `labels` group, e.g. segmentations) are opened along with it:
+
+* **BigDataViewer** (also inside Labkit): each label image is added to the image's window as an extra source, inactive
+  at first, named as in the metadata. Each label value gets the color its `image-label` metadata gives it. Values
+  without a color get one from the Glasbey on dark palette, and 0 (background) stays transparent. The display range
+  filters which label values are shown.
+
+  <img src="doc/readme/bdv_label_image.gif" width="520" alt="BigDataViewer showing IDR's 6001240 image: the side panel opens, the view rotates, the label image 0 is switched on and colored from the Glasbey on dark palette, and finally the two channels are switched off">
+
+* **ImageJ**: each label image opens in a window of its own, at the resolution level that matches the opened image,
+  shown as plain grey values. The window title names the image too, e.g. `raw/labels (R=1/2)` for the label image
+  `labels` of the image `raw`. To color them, apply a LUT such as **Image > Lookup Tables > glasbey_on_dark** and set
+  the display range to cover the label values (**Image > Adjust > Brightness/Contrast… > Set**).
+
+  <img src="doc/readme/imagej_label_image.gif" width="562" alt="Two ImageJ windows moving through the z slices together: IDR's 6001240 image (left) and its label image 0 in a window of its own, shown as grey values (right)">
+
+Not supported yet: label images inside `.ozx` archives. With the zarr-java backend, label images of OME-Zarr v0.4 are
+shown as grey values, since their `image-label` metadata is read for v0.5 only.
 
 ### Dual dataset view
 

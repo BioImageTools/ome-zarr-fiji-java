@@ -213,6 +213,16 @@ load through the image's queue via `PyramidalBdv.onSameQueue`, so the queue itse
 `PyramidalBdv` exposes only its `CacheControl` side, because a caller holding the `SharedQueue` could shut down or
 flood a queue the pyramidal owns.
 
+`LabkitOpener` adds them to Labkit's BigDataViewer through the same `OmeZarr.addLabelImagesToBdv`. `BdvUtils.show`
+therefore sets the `BdvHandle` client property only on a window it opens: when adding to Labkit's viewer it would
+otherwise make "add to active window" target Labkit, and only for images that have label images. "Add to active"
+is for standalone BDV windows, not for a BDV that is part of another tool. In ImageJ (`showInImageJ`, both variants)
+each label image opens as a window of its own, decided on PR #206 over a mask overlay or an extra channel. The label
+windows open first, so the image window ends up in front and stays the active pyramidal. The label level is the one
+matching the opened image level by width, not by index, since a label pyramid may have fewer levels or start coarser.
+ImageJ shows them as plain grey values, without the metadata colors. `readLabelImages` logs and skips label images
+that cannot be read, but does not catch failures while showing one: that is a bug and should surface.
+
 **A too-old reader library is reported, not thrown at the console.** A Fiji-Stable installation whose N5 stack predates
 this plugin fails inside the backend with a `NoClassDefFoundError` (e.g. on `OmeNgffMetadataParser`), which is useless
 to a user. `read` therefore catches it and rethrows `ReaderLibraryUnavailableException` (extends `StoreAccessException`,
