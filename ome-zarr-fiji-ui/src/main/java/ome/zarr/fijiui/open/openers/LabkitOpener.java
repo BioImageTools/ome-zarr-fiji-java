@@ -69,7 +69,8 @@ import sc.fiji.labkit.ui.inputimage.DatasetInputImage;
  * Opens the image in Labkit. Labkit segments the resolution level the user picks,
  * but displays the whole pyramid within its BigDataViewer.
  * <p>
- * The image inside Labkit is the active pyramidal while labkit has focus.
+ * The image inside Labkit is the active pyramidal while labkit has focus. Its label
+ * images are added to Labkit's BigDataViewer.
  */
 @Plugin( type = OmeZarrOpener.class, name = LabkitOpener.NAME, label = "Labkit", description = "Open in Labkit, asking for the resolution level to segment but displaying all levels in BigDataViewer", iconPath = "/ome/zarr/fijiui/dialog/labkit_icon.png", priority = Priority.NORMAL
 		- 2 )
@@ -90,9 +91,11 @@ public class LabkitOpener implements OmeZarrOpener
 			return;
 		final Context context = omeZarr.context();
 		final PyramidalDataset dataset = new PyramidalDataset( context, contents, level );
-		final PyramidalBdvShowable< ? > showable = new PyramidalBdvShowable<>( new PyramidalBdv<>( context, contents ) );
+		final PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, contents );
+		final PyramidalBdvShowable< ? > showable = new PyramidalBdvShowable<>( pyramidal );
 		LabkitFrame.showForImage( context, new DatasetInputImage( dataset.getImgPlus(), showable ) );
 		showable.registerViewer( context );
+		omeZarr.addLabelImagesToBdv( pyramidal, showable.handle );
 	}
 
 	/**

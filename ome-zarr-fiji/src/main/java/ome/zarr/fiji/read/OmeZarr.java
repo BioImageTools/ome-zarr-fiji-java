@@ -484,7 +484,7 @@ public class OmeZarr
 						return null;
 					final PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, pyramidContents, sharedQueue );
 					final BdvHandle result = BdvUtils.show( pyramidal, bdvHandle );
-					addLabelImages( pyramidal, result );
+					addLabelImagesToBdv( pyramidal, result );
 					context.getService( ActiveViewerService.class ).setActiveViewer( result.getViewerPanel() );
 					logger.info( "{} pyramidal in BigDataViewer: {}", bdvHandle == null ? "Opened" : "Added", inputUri );
 					return result;
@@ -494,8 +494,14 @@ public class OmeZarr
 	/**
 	 * Adds the label images of {@code image} to {@code bdvHandle}, one inactive source
 	 * each, loaded through the image's queue.
+	 * <p>
+	 * {@link #showInBdv} calls this itself. It still exists for viewers that show the image in a
+	 * BigDataViewer of their own.
+	 *
+	 * @param image the image read from this {@code OmeZarr}, shown in {@code bdvHandle}
+	 * @param bdvHandle the BigDataViewer showing {@code image}
 	 */
-	private void addLabelImages( final PyramidalBdv< ? > image, final BdvHandle bdvHandle )
+	public void addLabelImagesToBdv( final PyramidalBdv< ? > image, final BdvHandle bdvHandle )
 	{
 		for ( final PyramidContents< ? > labelContents : readLabelImages( image.getPyramidContents() ) )
 		{
