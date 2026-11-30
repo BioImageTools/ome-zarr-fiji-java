@@ -404,9 +404,22 @@ public class OmeZarr
 	/**
 	 * Shows {@code resolutionLevel} of {@code contents} as a new ImageJ dataset,
 	 * and makes it the active pyramidal of the {@link PyramidalService}.
+	 * <p>
+	 * Each label image of {@code contents} opens first, in a window of its own, at
+	 * its level matching the width of {@code resolutionLevel}, so that the image
+	 * window ends up in front. Its name is prefixed with the image's, e.g.
+	 * {@code raw/labels}, since the window does not show which image it belongs to.
 	 */
 	private PyramidalDataset showAsDataset( final PyramidContents< ? > contents, final int resolutionLevel )
 	{
+		final int width = ( int ) contents.sizeAlongAxis( AxisCalibration.X, resolutionLevel );
+		for ( final PyramidContents< ? > labels : readLabelImages( contents ) )
+		{
+			final String title = contents.name() + "/" + labels.name();
+			final PyramidalDataset labelDataset = new PyramidalDataset( context, labels.withName( title ), matchingLabelLevel( labels, width ) );
+			FirstPlanePrefetcher.run( labelDataset );
+			context.getService( UIService.class ).show( labelDataset );
+		}
 		final PyramidalDataset dataset = new PyramidalDataset( context, contents, resolutionLevel );
 		FirstPlanePrefetcher.run( dataset );
 		context.getService( UIService.class ).show( dataset );
@@ -414,6 +427,17 @@ public class OmeZarr
 		context.getService( PyramidalService.class ).setActivePyramidal( dataset );
 		logger.info( "Opened dataset at resolution level {} in ImageJ: {}", resolutionLevel, inputUri );
 		return dataset;
+	}
+
+	/**
+	 * The finest level of {@code labels} no wider than {@code width}, else the coarsest.
+	 * Matched by width rather than index, since a label pyramid may have fewer levels
+	 * or start at a coarser resolution than its image.
+	 */
+	private static int matchingLabelLevel( final PyramidContents< ? > labels, final int width )
+	{
+		final int level = labels.suggestResolutionLevel( width );
+		return level == PyramidContents.NO_MATCHING_LEVEL ? labels.smallestResolutionLevel() : level;
 	}
 
 	/**

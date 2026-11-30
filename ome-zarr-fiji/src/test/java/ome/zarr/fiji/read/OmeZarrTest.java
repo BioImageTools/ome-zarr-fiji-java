@@ -440,6 +440,43 @@ class OmeZarrTest
 	}
 
 	/**
+	 * The label image of an image opens in ImageJ too, in a window of its own behind
+	 * the image's and named after both, at the label level as wide as the opened image level: the full
+	 * resolution for {@code showInImageJ( 0 )}, the second level for a preferred
+	 * width of 64.
+	 */
+	@ParameterizedTest
+	@MethodSource( "backends" )
+	void showInImageJOpensLabelImageAtMatchingLevel( PyramidBackend backend ) throws Exception
+	{
+		Path path = ZarrTestUtils.resourcePath( LABEL_DATASET );
+		try (Context context = new Context())
+		{
+			OmeZarr omeZarr = new OmeZarr( path.toUri(), context, backend );
+			omeZarr.showInImageJ( 0 );
+			assertImageAndLabelWindowsThenClose( 128 );
+			omeZarr.withPreferredMaxWidth( 64 ).showInImageJ();
+			assertImageAndLabelWindowsThenClose( 64 );
+		}
+	}
+
+	private static void assertImageAndLabelWindowsThenClose( int width ) throws Exception
+	{
+		SwingUtilities.invokeAndWait( () -> {} ); // let Swing process the show
+		assertEquals( 2, WindowManager.getImageCount(), "the image and its one label image" );
+		int[] ids = WindowManager.getIDList(); // in the order the windows opened
+		ImagePlus labels = WindowManager.getImage( ids[ 0 ] );
+		ImagePlus image = WindowManager.getImage( ids[ 1 ] );
+		assertTrue( labels.getTitle().startsWith( "raw/labels" ), labels.getTitle() );
+		assertTrue( image.getTitle().startsWith( "raw" ), image.getTitle() );
+		assertSame( image, WindowManager.getCurrentImage(), "the image window is in front" );
+		assertEquals( width, image.getWidth() );
+		assertEquals( width, labels.getWidth() );
+		image.close();
+		labels.close();
+	}
+
+	/**
 	 * The label image of an image is added to its BigDataViewer window, inactive,
 	 * and shows the colors of its {@code image-label} metadata. In
 	 * {@code label_colors.ome.zarr} (see {@code create_label_colors.py}) the first
