@@ -34,7 +34,7 @@ import net.imagej.ImageJ;
 
 import ome.zarr.fijiui.plugin.command.tools.OpenInBDVCommand;
 import ome.zarr.examples.legacy.MultiscaleImage;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.n5.N5PyramidBackend;
 

@@ -104,7 +104,7 @@ import ome.zarr.zarrjava.ZarrJavaPyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.fiji.read.OmeZarr;
 import ome.zarr.fiji.bdv.PyramidalBdv;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fijiui.open.options.OmeZarrOpeningSettings;
 import ome.zarr.fiji.open.OmeZarrOpenerService;
 import ome.zarr.fijiui.open.openers.BdvMultiResolutionOpener;

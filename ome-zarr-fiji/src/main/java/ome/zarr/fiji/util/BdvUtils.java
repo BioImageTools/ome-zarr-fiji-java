@@ -37,11 +37,10 @@ import bdv.util.BdvFunctions;
 import bdv.util.BdvHandle;
 import bdv.util.BdvOptions;
 import bdv.viewer.ViewerPanel;
-import ome.zarr.fiji.bdv.OmeroDisplay;
+import ome.zarr.fiji.bdv.BdvOmeroDisplay;
 import ome.zarr.fiji.bdv.PyramidalBdv;
 import ome.zarr.fiji.plugins.ActiveViewerService;
 import ome.zarr.imglib2.PyramidContents;
-import ome.zarr.imglib2.metadata.Omero;
 
 public class BdvUtils
 {
@@ -93,9 +92,8 @@ public class BdvUtils
 		shownIn.getCacheControls().addCacheControl( pyramidalBdv.getCacheControl() );
 
 		if ( bdvHandle == null )
-			OmeroDisplay.setTimepoint( pyramidContents.omero(), shownIn.getViewerPanel().state() );
-		final List< Omero.Channel > omeroChannels = OmeroDisplay.channels( pyramidContents.omero(), pyramidalBdv.asSources().size() );
-		OmeroDisplay.apply( omeroChannels, pyramidalBdv.asSources(), shownIn.getConverterSetups(), shownIn.getViewerPanel().state() );
+			BdvOmeroDisplay.setTimepoint( pyramidContents.omero(), shownIn.getViewerPanel().state() );
+		BdvOmeroDisplay.apply( pyramidContents.omeroChannels(), pyramidalBdv.asSources(), shownIn.getConverterSetups(), shownIn.getViewerPanel().state() );
 
 		pyramidalBdv.registerViewer( shownIn.getViewerPanel() );
 		return shownIn;

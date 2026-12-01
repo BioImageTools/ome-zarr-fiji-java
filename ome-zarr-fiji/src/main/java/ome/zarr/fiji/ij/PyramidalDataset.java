@@ -26,7 +26,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  * #L%
  */
-package ome.zarr.fiji;
+package ome.zarr.fiji.ij;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -45,6 +45,7 @@ import net.imagej.axis.DefaultLinearAxis;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
 
+import ome.zarr.fiji.Pyramidal;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.imglib2.metadata.AxisCalibration;
 
@@ -144,6 +145,7 @@ public class PyramidalDataset extends DefaultDataset implements Pyramidal
 			final AxisType axisType = AXIS_TYPE_MAP.getOrDefault( selectedAxes.get( i ).name, Axes.unknown() );
 			imgPlus.setAxis( new DefaultLinearAxis( axisType, selectedAxes.get( i ).unit, selectedAxes.get( i ).scale ), i );
 		}
+		ImgPlusOmeroDisplay.apply( imgPlus, contents.omeroChannels() );
 		return imgPlus;
 	}
 }

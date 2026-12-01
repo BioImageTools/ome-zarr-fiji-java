@@ -180,7 +180,7 @@ PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, omeZarr.readContents(
 List< ? extends SourceAndConverter< ? > > sources = pyramidal.asSources();
 // in a viewer of your own: track its window as the active OME-Zarr, and apply the OMERO display settings
 pyramidal.registerViewer( viewerPanel );
-OmeroDisplay.apply( OmeroDisplay.channels( pyramidal.getPyramidContents().omero(), sources.size() ), sources,
+BdvOmeroDisplay.apply( pyramidal.getPyramidContents().omeroChannels(), sources,
 		converterSetups, viewerPanel.state() );
 ```
 

@@ -1,6 +1,6 @@
 /*-
  * #%L
- * OME-Zarr extras for Fiji
+ * OME-Zarr reader based on imglib2
  * %%
  * Copyright (C) 2022 - 2026 SciJava developers
  * %%
@@ -26,28 +26,34 @@
  * POSSIBILITY OF SUCH DAMAGE.
  * #L%
  */
-package ome.zarr.fiji;
+package ome.zarr.imglib2.metadata;
 
-import java.net.URISyntaxException;
-import java.nio.file.Path;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-import org.scijava.Context;
+import java.awt.Color;
 
-import ome.zarr.ZarrTestUtils;
-import ome.zarr.imglib2.PyramidContents;
-import ome.zarr.n5.N5PyramidBackend;
+import org.junit.jupiter.api.Test;
 
-/**
- * Runs the {@link PyramidalDatasetTestBase} ImageJ-wrapper tests against
- * {@link PyramidContents} produced by the {@link N5PyramidBackend}.
- */
-class N5PyramidalDatasetTest implements PyramidalDatasetTestBase
+class OmeroTest
 {
-	@Override
-	public PyramidContents< ? > read( final String resource, final Context context )
-			throws URISyntaxException
+	/**
+	 * An {@code RRGGBB} hex string, in either case, becomes its color. A missing or
+	 * malformed one gives {@code null}, also with a leading {@code #}, which the
+	 * OME-Zarr specification does not use.
+	 */
+	@Test
+	void awtColorParsesRGB()
 	{
-		Path path = ZarrTestUtils.resourcePath( resource );
-		return new N5PyramidBackend().read( path.toUri() );
+		assertEquals( Color.GREEN, channel( "00FF00" ).awtColor() );
+		assertEquals( Color.RED, channel( "ff0000" ).awtColor() );
+		assertNull( channel( null ).awtColor() );
+		assertNull( channel( "nonsense" ).awtColor() );
+		assertNull( channel( "#00FF00" ).awtColor() );
+	}
+
+	private static Omero.Channel channel( final String color )
+	{
+		return new Omero.Channel( true, 1, color, null, false, null, null );
 	}
 }

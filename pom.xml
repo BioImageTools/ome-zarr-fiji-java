@@ -307,6 +307,10 @@
 							<exclude>ome.zarr.fiji.util.BdvUtils#setChannelProperties(java.util.List,java.util.List,bdv.viewer.ConverterSetups,bdv.viewer.ViewerState)</exclude>
 							<exclude>ome.zarr.fiji.util.BdvUtils#omeroChannels(ome.zarr.imglib2.metadata.Omero,int)</exclude>
 							<exclude>ome.zarr.fiji.util.BdvUtils#setTimepoint(ome.zarr.imglib2.metadata.Omero,bdv.viewer.ViewerState)</exclude>
+							<exclude>ome.zarr.fiji.PyramidalDataset</exclude>
+							<exclude>ome.zarr.fiji.read.OmeZarr#showInImageJ()</exclude>
+							<exclude>ome.zarr.fiji.read.OmeZarr#showInImageJ(int)</exclude>
+							<exclude>ome.zarr.fiji.read.OmeZarr#readPyramidalDataset()</exclude>
 						</excludes>
 					</parameter>
 				</configuration>

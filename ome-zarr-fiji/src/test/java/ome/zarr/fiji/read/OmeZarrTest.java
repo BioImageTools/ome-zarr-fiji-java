@@ -73,7 +73,7 @@ import javax.swing.SwingUtilities;
 
 import ome.zarr.ZarrTestUtils;
 import ome.zarr.fiji.bdv.PyramidalBdv;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fiji.plugins.PyramidalService;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
