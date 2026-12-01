@@ -29,14 +29,9 @@
 package ome.zarr.fiji.bdv;
 
 import java.awt.Color;
-import java.lang.invoke.MethodHandles;
-import java.util.Collections;
 import java.util.List;
 
 import net.imglib2.type.numeric.ARGBType;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import bdv.tools.brightness.ConverterSetup;
 import bdv.util.Bounds;
@@ -55,40 +50,11 @@ import ome.zarr.imglib2.metadata.Omero;
  * {@link ViewerState}, e.g. BigVolumeBrowser, so a dataset looks the same in each. Not on
  * {@link Omero} itself, because {@code ome-zarr-imglib2} has no BigDataViewer dependency.
  */
-public final class OmeroDisplay
+public final class BdvOmeroDisplay
 {
-	private static final Logger logger = LoggerFactory.getLogger( MethodHandles.lookup().lookupClass() );
-
-	private OmeroDisplay()
+	private BdvOmeroDisplay()
 	{
 		// prevent instantiation of this class
-	}
-
-	/**
-	 * The OMERO channel metadata to apply to display sources. One entry per source and in source order.
-	 * <p>
-	 * Returns an empty list when there is nothing to apply, i.e., no OMERO metadata at
-	 * all, or a channel count that disagrees with the number of sources. Callers must therefore test
-	 * {@link List#isEmpty()}, not for {@code null}.
-	 *
-	 * @param omero the dataset's OMERO metadata, may be {@code null}
-	 * @param numChannels the number of display sources to be configured
-	 * @return the channels to apply, empty if they cannot be applied
-	 * @deprecated Will be removed with the 0.12 release. Use {@link PyramidContents#omeroChannels()}.
-	 */
-	@Deprecated
-	public static List< Omero.Channel > channels( final Omero omero, final int numChannels )
-	{
-		if ( omero == null || omero.channels() == null || omero.channels().isEmpty() )
-			return Collections.emptyList();
-		if ( omero.channels().size() != numChannels )
-		{
-			logger.warn(
-					"The number of channels in the Omero metadata ({}) does not match the number of sources in the dataset ({}). Channel properties will not be applied.",
-					omero.channels().size(), numChannels );
-			return Collections.emptyList();
-		}
-		return omero.channels();
 	}
 
 	/**

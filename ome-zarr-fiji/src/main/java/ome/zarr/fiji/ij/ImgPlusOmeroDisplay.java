@@ -40,7 +40,7 @@ import ome.zarr.imglib2.metadata.Omero;
 
 /**
  * Applies the OMERO channel settings to an {@link ImgPlus} for ImageJ: display ranges and colors.
- * The ImageJ counterpart of {@link ome.zarr.fiji.bdv.OmeroDisplay}.
+ * The ImageJ counterpart of {@link ome.zarr.fiji.bdv.BdvOmeroDisplay}.
  */
 public final class ImgPlusOmeroDisplay
 {

@@ -29,7 +29,7 @@
 package ome.zarr.fijiui.open.openers;
 
 import ome.zarr.fiji.ij.PyramidalDataset;
-import ome.zarr.fiji.bdv.OmeroDisplay;
+import ome.zarr.fiji.bdv.BdvOmeroDisplay;
 import ome.zarr.fiji.bdv.PyramidalBdv;
 import ome.zarr.fiji.open.OmeZarrOpener;
 import ome.zarr.fiji.plugins.ActiveViewerService;
@@ -158,7 +158,7 @@ public class LabkitOpener implements OmeZarrOpener
 			final List< SourceAndConverter< T > > sources = pyramidal.asSources();
 			final BdvStackSource< T > stackSource = BdvFunctions.show( sources, pyramidal.getPyramidContents().numTimepoints(), options );
 			handle = stackSource.getBdvHandle();
-			OmeroDisplay.apply( pyramidal.getPyramidContents().omeroChannels(), sources,
+			BdvOmeroDisplay.apply( pyramidal.getPyramidContents().omeroChannels(), sources,
 					handle.getConverterSetups(), handle.getViewerPanel().state() );
 			return stackSource;
 		}
