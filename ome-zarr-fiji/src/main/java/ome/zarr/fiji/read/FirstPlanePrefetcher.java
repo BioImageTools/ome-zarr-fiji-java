@@ -64,7 +64,7 @@ public final class FirstPlanePrefetcher
 	 * chunk to the {@link StatusService}. Does nothing for an image that is not a
 	 * cell image.
 	 *
-	 * @throws RuntimeException what loading a chunk threw
+	 * @throws IllegalStateException if loading a chunk failed, with the loader's exception as cause
 	 */
 	public static void run( final PyramidalDataset dataset )
 	{

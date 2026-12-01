@@ -78,7 +78,7 @@ public final class CellPrefetcher
 	 *
 	 * @throws InterruptedException if interrupted while waiting. The loads not yet done are
 	 *   canceled.
-	 * @throws RuntimeException what loading a cell threw
+	 * @throws IllegalStateException if loading a cell failed, with the loader's exception as cause
 	 */
 	public static void prefetch( final AbstractCellImg< ?, ?, ?, ? > img, final Interval interval,
 			final ExecutorService executor, final ProgressListener progress ) throws InterruptedException
@@ -115,7 +115,7 @@ public final class CellPrefetcher
 		}
 		catch ( final ExecutionException e )
 		{
-			throw failure( e.getCause() );
+			throw new IllegalStateException( "Loading a cell failed", e.getCause() );
 		}
 		finally
 		{
@@ -131,14 +131,5 @@ public final class CellPrefetcher
 		grid.getCellPosition( region.minAsLongArray(), min );
 		grid.getCellPosition( region.maxAsLongArray(), max );
 		return new FinalInterval( min, max );
-	}
-
-	private static RuntimeException failure( final Throwable cause )
-	{
-		if ( cause instanceof RuntimeException )
-			return ( RuntimeException ) cause;
-		if ( cause instanceof Error )
-			throw ( Error ) cause;
-		return new IllegalStateException( cause );
 	}
 }
