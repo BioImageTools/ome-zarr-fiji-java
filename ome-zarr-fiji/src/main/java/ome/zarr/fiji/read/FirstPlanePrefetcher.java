@@ -33,7 +33,9 @@ import java.util.concurrent.Executors;
 
 import org.scijava.app.StatusService;
 
+import net.imagej.Dataset;
 import net.imagej.axis.Axes;
+import net.imagej.axis.AxisType;
 import net.imglib2.FinalInterval;
 import net.imglib2.img.Img;
 import net.imglib2.img.cell.AbstractCellImg;
@@ -56,6 +58,9 @@ import ome.zarr.imglib2.util.CellPrefetcher;
  */
 public final class FirstPlanePrefetcher
 {
+	/** The axes the first ImageJ view shows completely. Every other axis is shown at its first position only. */
+	private static final AxisType[] AXES_SHOWN_IN_FULL = { Axes.X, Axes.Y, Axes.CHANNEL };
+
 	private FirstPlanePrefetcher()
 	{}
 
@@ -77,8 +82,7 @@ public final class FirstPlanePrefetcher
 		final ExecutorService executor = Executors.newFixedThreadPool( Runtime.getRuntime().availableProcessors() );
 		try
 		{
-			CellPrefetcher.prefetch( ( AbstractCellImg< ?, ?, ?, ? > ) img,
-					firstPlane( img, dataset.dimensionIndex( Axes.CHANNEL ) ), executor,
+			CellPrefetcher.prefetch( ( AbstractCellImg< ?, ?, ?, ? > ) img, firstPlane( dataset ), executor,
 					( loaded, total ) -> statusService.showStatus( loaded, total, message ) );
 		}
 		catch ( final InterruptedException e )
@@ -92,14 +96,17 @@ public final class FirstPlanePrefetcher
 		}
 	}
 
-	/** The first plane of every channel: all of X, Y and channel, the first position along every other axis. */
-	private static FinalInterval firstPlane( final Img< ? > img, final int channelDimension )
+	/** The first plane of every channel: all of X, Y and channel, the first position along Z, T and every other axis. */
+	private static FinalInterval firstPlane( final Dataset dataset )
 	{
-		final long[] min = img.minAsLongArray();
-		final long[] max = img.minAsLongArray();
-		for ( int d = 0; d < max.length; d++ )
-			if ( d < 2 || d == channelDimension )
-				max[ d ] = img.max( d );
+		final long[] min = dataset.minAsLongArray();
+		final long[] max = dataset.minAsLongArray();
+		for ( final AxisType axis : AXES_SHOWN_IN_FULL )
+		{
+			final int d = dataset.dimensionIndex( axis );
+			if ( d >= 0 )
+				max[ d ] = dataset.max( d );
+		}
 		return new FinalInterval( min, max );
 	}
 }
