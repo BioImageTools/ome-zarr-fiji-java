@@ -28,7 +28,7 @@
  */
 package ome.zarr.fijiui.open.openers;
 
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fiji.bdv.OmeroDisplay;
 import ome.zarr.fiji.bdv.PyramidalBdv;
 import ome.zarr.fiji.open.OmeZarrOpener;

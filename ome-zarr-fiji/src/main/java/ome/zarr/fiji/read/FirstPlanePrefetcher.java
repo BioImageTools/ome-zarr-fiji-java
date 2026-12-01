@@ -39,7 +39,7 @@ import net.imagej.axis.AxisType;
 import net.imglib2.FinalInterval;
 import net.imglib2.img.Img;
 import net.imglib2.img.cell.AbstractCellImg;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.imglib2.util.CellPrefetcher;
 
 /**

@@ -41,7 +41,7 @@ import org.scijava.plugin.Parameter;
 import org.scijava.plugin.Plugin;
 
 import ome.zarr.fiji.Pyramidal;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fiji.plugins.PyramidalService;
 import ome.zarr.fijiui.util.PyramidTexts;
 import ome.zarr.imglib2.PyramidContents;

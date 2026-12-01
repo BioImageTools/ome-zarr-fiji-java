@@ -74,7 +74,7 @@ import ij.process.ImageProcessor;
 import ome.zarr.ZarrTestUtils;
 import ome.zarr.fiji.Pyramidal;
 import ome.zarr.fiji.bdv.PyramidalBdv;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fiji.plugins.PyramidalService;
 import ome.zarr.fiji.read.OmeZarr;
 import ome.zarr.fijiui.open.options.OmeZarrBackend;

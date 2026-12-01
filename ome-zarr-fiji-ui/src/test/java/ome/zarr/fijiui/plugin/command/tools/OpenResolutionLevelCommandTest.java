@@ -59,7 +59,7 @@ import javax.swing.SwingUtilities;
 
 import ome.zarr.fiji.read.OmeZarr;
 import ome.zarr.fiji.Pyramidal;
-import ome.zarr.fiji.PyramidalDataset;
+import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fiji.plugins.PyramidalService;
 import ome.zarr.fijiui.util.PyramidTexts;
 import ome.zarr.ZarrTestUtils;
