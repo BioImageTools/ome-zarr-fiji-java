@@ -217,9 +217,10 @@ and it then appears here and in the dialog next to the built-in ones.
 
 #### Selection dialog (Ask me every time)
 
-<img src="doc/readme/dialog.png" width="136" alt="The opening-selection dialog with eight openers and the help button">
+<img src="doc/readme/dialog.png" width="164" alt="The opening-selection dialog with its question above eight openers and the help button">
 
-The dialog shows one icon button per registered opener, i.e., the options above, plus a help button.
+The dialog shows one icon button per registered opener, i.e., the options above, plus a help button. It stays open
+until you pick one, press Esc or close it.
 
 ### Maximum width
 
