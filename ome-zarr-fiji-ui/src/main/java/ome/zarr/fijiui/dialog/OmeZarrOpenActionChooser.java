@@ -35,23 +35,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.AWTError;
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.MouseInfo;
 import java.awt.Point;
-import java.awt.PointerInfo;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.lang.invoke.MethodHandles;
 import java.net.URL;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
+import javax.swing.WindowConstants;
+import javax.swing.border.EmptyBorder;
 
 import ome.zarr.fiji.read.OmeZarr;
 import ome.zarr.fiji.open.OmeZarrOpener;
@@ -60,9 +60,9 @@ import ome.zarr.fijiui.open.OmeZarrOpenActions;
 
 /**
  * Asks the user what to do with an OME-Zarr location that is already known:
- * an undecorated, non-modal popup at the mouse pointer offering one icon
- * button per registered {@link OmeZarrOpener}, plus help. It closes on ESC or fades
- * out once the pointer leaves it.
+ * a modal dialog at the mouse pointer offering one icon button per registered
+ * {@link OmeZarrOpener}, plus help. It stays until a button is pressed, ESC is
+ * pressed or its title bar's close button is used.
  * <p>
  * The buttons are built from the {@link OmeZarrOpenerService}, so a
  * {@link OmeZarrOpener} contributed by another Fiji plugin appears here next to the
@@ -100,16 +100,13 @@ public class OmeZarrOpenActionChooser
 		this.context = context;
 	}
 
+	/**
+	 * Shows the dialog later on the EDT and returns at once, also when called on
+	 * the EDT, so the caller is never blocked by the modal dialog.
+	 */
 	public void showDialog()
 	{
-		if ( SwingUtilities.isEventDispatchThread() )
-		{
-			doShow();
-		}
-		else
-		{
-			SwingUtilities.invokeLater( this::doShow );
-		}
+		SwingUtilities.invokeLater( this::doShow );
 	}
 
 	public void dispose()
@@ -137,21 +134,32 @@ public class OmeZarrOpenActionChooser
 
 		final JDialog dialog = createDialog();
 		currentDialog = dialog;
-		final JPanel panel = initLayout( dialog );
-		initBehaviour( dialog );
-
-		dialog.getContentPane().add( panel );
+		dialog.getContentPane().add( titleLabel(), BorderLayout.NORTH );
+		dialog.getContentPane().add( openerGrid( dialog ), BorderLayout.CENTER );
+		setupCloseOnKeyboard( dialog );
 		dialog.pack();
 		positionDialog( dialog, mouseLocation );
 
-		dialog.setVisible( true );
-		dialog.requestFocus();
+		dialog.setVisible( true ); // blocks until closed, since the dialog is modal
 	}
 
-	/** Creates the layout with one button per offered opener, and the help button. */
-	private JPanel initLayout( final JDialog dialog )
+	/**
+	 * The question, above the buttons
+	 */
+	private static JLabel titleLabel()
+	{
+		final JLabel title = new JLabel( "<html>Choose how to open<br>the OME-Zarr</html>" );
+		title.setBorder( new EmptyBorder( 5, 6, 0, 5 ) );
+		// Only the height counts: the grid alone sets the dialog width, so the text cannot stretch the buttons.
+		title.setPreferredSize( new Dimension( 0, title.getPreferredSize().height ) );
+		return title;
+	}
+
+	/** One button per offered opener, and the help button. */
+	private JPanel openerGrid( final JDialog dialog )
 	{
 		final JPanel panel = new JPanel( new GridLayout( 0, COLUMNS, 5, 5 ) );
+		panel.setBorder( new EmptyBorder( 5, 5, 5, 5 ) );
 		final OmeZarrOpenerService openerService = openerService();
 		if ( openerService == null )
 			// A context without the service is a broken classpath; help still works.
@@ -200,13 +208,6 @@ public class OmeZarrOpenActionChooser
 		}
 	}
 
-	/** Adds global behaviour (keyboard, fade, etc.). */
-	private void initBehaviour( final JDialog dialog )
-	{
-		setupCloseOnKeyboard( dialog );
-		setupCloseOnMouseLeave( dialog );
-	}
-
 	private void disposeAndRun( final JDialog dialog, final Runnable action )
 	{
 		dialog.dispose();
@@ -228,11 +229,11 @@ public class OmeZarrOpenActionChooser
 
 	private JDialog createDialog()
 	{
-		JDialog dialog = new JDialog();
-		dialog.setUndecorated( true );
-		dialog.setModal( false );
+		final JDialog dialog = new JDialog();
+		dialog.setTitle( "OME-Zarr" );
+		dialog.setModal( true );
 		dialog.setAlwaysOnTop( true );
-		dialog.setOpacity( 1.0f );
+		dialog.setDefaultCloseOperation( WindowConstants.DISPOSE_ON_CLOSE );
 		return dialog;
 	}
 
@@ -251,60 +252,5 @@ public class OmeZarrOpenActionChooser
 				KeyStroke.getKeyStroke( "ESCAPE" ),
 				JComponent.WHEN_IN_FOCUSED_WINDOW
 		);
-	}
-
-	private void setupCloseOnMouseLeave( final JDialog dialog )
-	{
-		final Timer checkMouse = new Timer( 200, e -> {
-			PointerInfo pi = MouseInfo.getPointerInfo();
-			if ( pi == null )
-				return;
-			Point p = pi.getLocation();
-			if ( !dialog.getBounds().contains( p ) )
-			{
-				( ( Timer ) e.getSource() ).stop();
-				startFadeOut( dialog );
-			}
-		} );
-		checkMouse.start();
-
-		dialog.addWindowListener( new WindowAdapter()
-		{
-			@Override
-			public void windowClosed( WindowEvent e )
-			{
-				checkMouse.stop();
-			}
-		} );
-	}
-
-	private void startFadeOut( final JDialog dialog )
-	{
-		final float[] opacity = { 1.0f };
-		final int steps = 10;
-		final int duration = 300;
-		final int interval = duration / steps;
-
-		final Timer fade = new Timer( interval, e -> {
-			opacity[ 0 ] -= 1.0f / steps;
-			if ( opacity[ 0 ] <= 0f )
-			{
-				( ( Timer ) e.getSource() ).stop();
-				dialog.dispose();
-			}
-			else
-			{
-				try
-				{
-					dialog.setOpacity( opacity[ 0 ] );
-				}
-				catch ( UnsupportedOperationException ex )
-				{
-					dialog.dispose();
-					( ( Timer ) e.getSource() ).stop();
-				}
-			}
-		} );
-		fade.start();
 	}
 }
