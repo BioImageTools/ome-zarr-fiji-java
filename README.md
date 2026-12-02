@@ -191,6 +191,8 @@ list to use its own `region`.
 
 What Fiji does with a dropped / pasted / linked OME-Zarr. The options shipped here are:
 
+* **Ask me every time** (initial default): shows the [selection dialog](#selection-dialog-ask-me-every-time), where you
+  pick one of the options below.
 * **ImageJ (matching resolution)**: opens the highest single-resolution level that is not wider
   than the [maximum width](#maximum-width). This avoids loading excessively large images.
 * **ImageJ (highest resolution)**: opens the highest-resolution level in ImageJ.
@@ -210,7 +212,6 @@ What Fiji does with a dropped / pasted / linked OME-Zarr. The options shipped he
   choose one or the full pyramid, and opens it in BigDataViewer.
 * **Script editor**: runs a [user script](#scriptlet-support) (e.g., a macro) on the dropped OME-Zarr, so you can
   define your own action.
-* **Ask me every time** (initial default): shows the [selection dialog](#selection-dialog-ask-me-every-time) instead.
 
 The list is not fixed: any Fiji plugin can [register its own opener](doc/DEVELOPERS.md#registering-your-own-opener),
 and it then appears here and in the dialog next to the built-in ones.

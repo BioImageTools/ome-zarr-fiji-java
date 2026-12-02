@@ -54,9 +54,9 @@ import ome.zarr.fijiui.open.options.OmeZarrBackend;
 /**
  * A FIJI/ImageJ command to select what to do when an OME-Zarr image is Drag &amp; Dropped into Fiji.
  * <p>
- * The list of choices is not fixed: it is one entry per registered
- * {@link OmeZarrOpener} — including those contributed by other Fiji plugins — plus
- * the "ask me" entry that opens the selection dialog instead.
+ * The list of choices is not fixed: the "ask me" entry that opens the selection
+ * dialog, which is the default, then one entry per registered {@link OmeZarrOpener},
+ * including those contributed by other Fiji plugins.
  */
 @Plugin( type = Command.class, menuPath = "Plugins > OME-Zarr > Settings > Opening Behavior Settings", initializer = "init" )
 public class OpeningBehaviorSettings extends DynamicCommand
@@ -163,7 +163,8 @@ public class OpeningBehaviorSettings extends DynamicCommand
 	}
 
 	/**
-	 * The choices to offer, in priority order, mapped to what each one means. Two
+	 * The choices to offer, "ask me" first and then the openers in priority order,
+	 * mapped to what each one means. Two
 	 * openers from different jars may well carry the same label, so a repeated one
 	 * is disambiguated by its name.
 	 */
@@ -174,27 +175,39 @@ public class OpeningBehaviorSettings extends DynamicCommand
 		return choices;
 	}
 
-	/** The choice standing for {@code openerName}, or the first one as a fallback. */
+	/**
+	 * The choice standing for {@code openerName} or "ask me" when no opener is registered at all.
+	 */
 	private String choiceFor( final String openerName )
+	{
+		final String choice = registeredChoiceFor( openerName );
+		if ( choice != null )
+			return choice;
+		final String defaultChoice = registeredChoiceFor( openerService.effectiveOpenerName( null ) );
+		final String fallback = defaultChoice != null ? defaultChoice : ASK_LABEL;
+		logger.debug( "The configured opener '{}' is not installed, offering '{}' instead.", openerName, fallback );
+		return fallback;
+	}
+
+	/** The choice standing for {@code openerName}, or {@code null} if there is none. */
+	private String registeredChoiceFor( final String openerName )
 	{
 		for ( final Map.Entry< String, String > choice : choices().entrySet() )
 			if ( choice.getValue().equals( openerName ) )
 				return choice.getKey();
-		final String fallback = choices().keySet().iterator().next();
-		logger.debug( "The configured opener '{}' is not installed, offering '{}' instead.", openerName, fallback );
-		return fallback;
+		return null;
 	}
 
 	static Map< String, String > openerChoices( final List< PluginInfo< OmeZarrOpener > > infos )
 	{
 		final Map< String, String > choices = new LinkedHashMap<>();
+		choices.put( ASK_LABEL, OmeZarrOpenerService.ASK );
 		for ( final PluginInfo< OmeZarrOpener > info : infos )
 		{
 			final String name = OmeZarrOpenerService.nameOf( info );
 			final String label = OmeZarrOpenerService.labelOf( info );
 			choices.put( choices.containsKey( label ) ? label + " [" + name + "]" : label, name );
 		}
-		choices.put( ASK_LABEL, OmeZarrOpenerService.ASK );
 		return choices;
 	}
 
