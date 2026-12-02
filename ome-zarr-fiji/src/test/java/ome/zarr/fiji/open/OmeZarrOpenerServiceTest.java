@@ -100,7 +100,7 @@ class OmeZarrOpenerServiceTest
 	}
 
 	@Test
-	void anUnconfiguredUserGetsTheHighestPriorityOpener()
+	void anUnconfiguredUserIsAskedUnlessAnOpenerClaimsTheDefault()
 	{
 		try (Context context = new Context())
 		{
@@ -112,9 +112,13 @@ class OmeZarrOpenerServiceTest
 			register( context, RecordingOpener.class, "low", Priority.LOW );
 			register( context, FailingOpener.class, "high", Priority.HIGH );
 
-			assertEquals( "high", openerService.effectiveOpenerName( null ),
-					"With nothing persisted the highest-priority opener takes over" );
-			assertEquals( "high", openerService.effectiveOpenerName( "" ),
+			assertEquals( OmeZarrOpenerService.ASK, openerService.effectiveOpenerName( null ),
+					"With nothing persisted and no opener above HIGH, the user is asked" );
+
+			register( context, RecordingOpener.class, "very-high", Priority.VERY_HIGH );
+			assertEquals( "very-high", openerService.effectiveOpenerName( null ),
+					"An opener above HIGH takes over when nothing is persisted" );
+			assertEquals( "very-high", openerService.effectiveOpenerName( "" ),
 					"An empty persisted name counts as nothing persisted" );
 			assertEquals( "low", openerService.effectiveOpenerName( "low" ),
 					"An explicit choice wins over priority" );

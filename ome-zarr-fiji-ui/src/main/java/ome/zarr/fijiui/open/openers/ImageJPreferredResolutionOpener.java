@@ -38,8 +38,8 @@ import org.scijava.plugin.Plugin;
  * Opens the dataset in ImageJ at the finest resolution level that is still no
  * wider than the preferred width the {@link OmeZarr} was configured with.
  * <p>
- * This is the highest-priority opener shipped here, and therefore what a user
- * who never configured a choice gets.
+ * This is the highest-priority opener shipped here, so it comes first in the
+ * selection dialog and is the fallback when no opener service is available.
  */
 @Plugin( type = OmeZarrOpener.class, name = ImageJPreferredResolutionOpener.NAME,
 		label = "ImageJ (matching resolution)",
