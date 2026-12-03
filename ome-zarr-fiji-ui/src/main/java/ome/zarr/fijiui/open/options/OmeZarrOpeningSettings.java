@@ -203,8 +203,10 @@ public class OmeZarrOpeningSettings
 	 * {@link OmeZarr#showInImageJ()} or {@link OmeZarr#readPyramidalDataset()}. The configured opener is ignored:
 	 * the caller decides what to do with the resulting {@link OmeZarr}.
 	 * <p>
-	 * Shows no dialog, so it is safe for unattended scripts. Interactive callers should check
-	 * {@link #isConfiguredBackendAvailable()} and tell the user about a fallback backend themselves.
+	 * Shows no dialog itself. Interactive callers should check {@link #isConfiguredBackendAvailable()} and tell
+	 * the user about a fallback backend themselves. The returned {@link OmeZarr} asks before reading a dataset
+	 * whose OME-Zarr version the backend does not support. Unattended callers turn that off with
+	 * {@link OmeZarr#withReadAnywayOffered withReadAnywayOffered( false )}.
 	 *
 	 * @param uri the OME-Zarr location to read
 	 * @param context the SciJava context used for display and services
@@ -214,6 +216,8 @@ public class OmeZarrOpeningSettings
 	public OmeZarr createOmeZarr( final URI uri, final Context context, final Consumer< String > errorHandler )
 	{
 		return new OmeZarr( uri, context, backend.create( awsProfile ) )
+				.withReadAnywayOffered( true )
+				.withBackendSuggestion( backend::otherSupporting )
 				.withPreferredMaxWidth( preferredMaxWidth )
 				.withErrorHandler( errorHandler );
 	}
