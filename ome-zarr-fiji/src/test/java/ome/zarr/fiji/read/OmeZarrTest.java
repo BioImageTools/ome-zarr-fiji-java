@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,7 +78,9 @@ import ome.zarr.ZarrTestUtils;
 import ome.zarr.fiji.bdv.PyramidalBdv;
 import ome.zarr.fiji.ij.PyramidalDataset;
 import ome.zarr.fiji.plugins.PyramidalService;
+import ome.zarr.imglib2.CellCacheConfig;
 import ome.zarr.imglib2.PyramidBackend;
+import ome.zarr.imglib2.PyramidBackendTestBase;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.n5.N5PyramidBackend;
 import ome.zarr.zarrjava.ZarrJavaPyramidBackend;
@@ -116,6 +119,23 @@ class OmeZarrTest
 			assertNotNull( contents );
 			assertEquals( 2, contents.numResolutionLevels() );
 			assertEquals( 3, contents.numChannels() );
+		}
+	}
+
+	/** The way an opener drops the cell cache of an {@code OmeZarr}. */
+	@ParameterizedTest
+	@MethodSource( "backends" )
+	void withCellCacheConfigReadsWithThatCache( PyramidBackend backend ) throws Exception
+	{
+		Path path = ZarrTestUtils.resourcePath( DATASET );
+		try (Context context = new Context())
+		{
+			OmeZarr softRef = new OmeZarr( path.toUri(), context, backend );
+			OmeZarr weakRef = softRef.withCellCacheConfig( CellCacheConfig.weakRef() );
+			assertNotSame( softRef.readContents(), weakRef.readContents() );
+			// level 0 of this dataset has 4 timepoints x 3 channels = 12 cells
+			PyramidBackendTestBase.assertCellsKeptAfterGc( softRef.readContents(), 12 );
+			PyramidBackendTestBase.assertCellsKeptAfterGc( weakRef.readContents(), 0 );
 		}
 	}
 
