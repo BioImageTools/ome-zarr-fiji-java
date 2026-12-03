@@ -119,7 +119,11 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 					+ ") does not match the number of image dimensions (" + numDimensions + ")." );
 	}
 
-	/** Dataset name. */
+	/**
+	 * Dataset name.
+	 *
+	 * @return the dataset name
+	 */
 	public String name()
 	{
 		return name;
@@ -127,6 +131,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 
 	/**
 	 * Pixel type, as a new instance on every call.
+	 *
+	 * @return the pixel type
 	 */
 	public T type()
 	{
@@ -140,6 +146,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * <p>
 	 * {@code true} only for a single array read from its own axis names alone,
 	 * with no parent multiscales group to supply a scale or unit.
+	 *
+	 * @return whether the calibration is a placeholder
 	 */
 	public boolean hasPlaceholderCalibration()
 	{
@@ -157,6 +165,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * correctly when displayed together. The transform combines the level's voxel
 	 * spacing (scale) with its origin offset (translation) in that world space.
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the level-to-world transform
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -169,6 +179,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Axes of the image at the given resolution level, unmodifiable and indexed
 	 * like the image's dimensions (imglib2 F-order).
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the axes
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -177,7 +189,11 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 		return Collections.unmodifiableList( Arrays.asList( axesPerLevel[ resolutionLevel ] ) );
 	}
 
-	/** OMERO rendering metadata, or {@code null} if unavailable. */
+	/**
+	 * OMERO rendering metadata, or {@code null} if unavailable.
+	 *
+	 * @return the OMERO metadata, or {@code null}
+	 */
 	public Omero omero()
 	{
 		return omero;
@@ -189,6 +205,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Empty if there is no OMERO metadata, or if it lists a different number of channels than
 	 * {@link #numChannels()}, which is logged as a warning. Callers therefore test
 	 * {@link List#isEmpty()}, not for {@code null}.
+	 *
+	 * @return the OMERO channels, possibly empty
 	 */
 	public List< Omero.Channel > omeroChannels()
 	{
@@ -206,6 +224,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 
 	/**
 	 * Number of resolution levels in the pyramid.
+	 *
+	 * @return the number of resolution levels
 	 */
 	public int numResolutionLevels()
 	{
@@ -215,6 +235,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	/**
 	 * Index of the coarsest resolution level, i.e., the smallest image of the
 	 * pyramid: {@code numResolutionLevels() - 1}.
+	 *
+	 * @return the index of the coarsest level
 	 */
 	public int smallestResolutionLevel()
 	{
@@ -232,6 +254,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * The image is shared, not copied: pixel writes show up for every user of
 	 * these contents and live in memory only, so they may be lost when the cache
 	 * frees memory.
+	 *
+	 * @return the full-resolution image
 	 */
 	public Img< T > asImg()
 	{
@@ -245,6 +269,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * The image is shared, not copied: pixel writes show up for every user of
 	 * these contents and live in memory only, so they may be lost when the cache
 	 * frees memory.
+	 *
+	 * @return the full-resolution image
 	 */
 	public Img< T > asLargestImg()
 	{
@@ -260,6 +286,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * The image is shared, not copied: pixel writes show up for every user of
 	 * these contents and live in memory only, so they may be lost when the cache
 	 * frees memory.
+	 *
+	 * @return the coarsest image
 	 */
 	public Img< T > asSmallestImg()
 	{
@@ -275,6 +303,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * these contents and live in memory only, so they may be lost when the cache
 	 * frees memory.
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the image at that level
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -301,6 +331,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Number of imglib2 dimensions of the full-resolution image. This is the
 	 * count of axes that are actually present (a subset of x, y, z, c, t), and
 	 * therefore the upper bound on every axis index reported by this class.
+	 *
+	 * @return the number of dimensions
 	 */
 	public int numDimensions()
 	{
@@ -315,6 +347,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * {@link #numDimensions()}. The {@code 1} returned for an absent axis is a
 	 * virtual count, so {@code numChannels()} alone cannot distinguish "no channel
 	 * axis" from "a channel axis of size 1" — use {@link #hasAxis} for that.
+	 *
+	 * @return the number of channels
 	 */
 	public int numChannels()
 	{
@@ -324,6 +358,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	/**
 	 * Extent of the full-resolution image along the time axis, or {@code 1} if the
 	 * image has no time axis. Same caveats as {@link #numChannels()}.
+	 *
+	 * @return the number of timepoints
 	 */
 	public int numTimepoints()
 	{
@@ -334,6 +370,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * One label per channel.
 	 * Derived from the OMERO channel metadata when available and consistent with
 	 * {@link #numChannels()}, otherwise falling back to the dataset {@link #name()}.
+	 *
+	 * @return one label per channel
 	 */
 	public String[] channelLabels()
 	{
@@ -355,6 +393,9 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * present (in F-order, {@code c} is at index 2 in {@code xyct} but at index 3
 	 * in {@code xyzc}). The lookup goes through {@link #axes(int)}, which is
 	 * aligned 1:1 with the dimensions of {@code asImg( 0 )}.
+	 *
+	 * @param axisName the OME-Zarr axis name
+	 * @return the dimension index, or {@code -1}
 	 */
 	public int axisIndex( final String axisName )
 	{
@@ -370,6 +411,9 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * {@link AxisCalibration#Y}, {@link AxisCalibration#Z},
 	 * {@link AxisCalibration#C} or {@link AxisCalibration#T}) is present, i.e.
 	 * {@code axisIndex( axisName ) >= 0}.
+	 *
+	 * @param axisName the OME-Zarr axis name
+	 * @return whether the axis is present
 	 */
 	public boolean hasAxis( final String axisName )
 	{
@@ -380,6 +424,9 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Extent of the full-resolution image along the axis with the given OME-Zarr
 	 * name, or {@code 1} if no such axis is present. Shorthand for
 	 * {@code sizeAlongAxis( axisName, 0 )}.
+	 *
+	 * @param axisName the OME-Zarr axis name
+	 * @return the extent along that axis
 	 */
 	public long sizeAlongAxis( final String axisName )
 	{
@@ -394,6 +441,9 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * on a fixed dimension position. The width of a level, for instance, is
 	 * {@code sizeAlongAxis( AxisCalibration.X, level )}.
 	 *
+	 * @param axisName the OME-Zarr axis name
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the extent along that axis
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -408,6 +458,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Number of pixels (voxels) of the image at the given resolution level, over
 	 * all axes. See {@link ImageSizes#numPixels}.
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the number of pixels
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -422,6 +474,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Number of pixels of a single XY plane (one z, one channel, one timepoint) of
 	 * the image at the given resolution level. See {@link ImageSizes#numPixels}.
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the number of pixels of one XY plane
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -435,6 +489,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * Uncompressed size in bytes of the image at the given resolution level, over
 	 * all axes. See {@link ImageSizes#uncompressedBytes}.
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the size in bytes
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -451,6 +507,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * timepoint) of the image at the given resolution level. See
 	 * {@link ImageSizes#uncompressedBytes}.
 	 *
+	 * @param resolutionLevel the level, {@code 0} for the highest resolution
+	 * @return the size in bytes of one XY plane
 	 * @throws IndexOutOfBoundsException if {@code resolutionLevel} is not in
 	 *   {@code [0, numResolutionLevels())}
 	 */
@@ -470,6 +528,9 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * is up to the caller to decide what to do then: offer
 	 * {@link #asSmallestImg()} as the closest available match, ask the user, or
 	 * open nothing at all.
+	 *
+	 * @param preferredMaxWidth the widest acceptable level, or {@code null} for the highest resolution
+	 * @return the level index, or {@link #NO_MATCHING_LEVEL}
 	 */
 	public int suggestResolutionLevel( final Integer preferredMaxWidth )
 	{
@@ -544,6 +605,7 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * @param img the single-level cached cell image
 	 * @param axes per-axis calibration for the single level, in imglib2 F-order
 	 * @param omero OMERO rendering metadata, or {@code null} if unavailable
+	 * @return the one-level pyramid
 	 */
 	public static < T extends NativeType< T > & RealType< T > > PyramidContents< T > singleLevel(
 			final String name, final T type, final AffineTransform3D transform,
@@ -570,6 +632,7 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * @param type pixel type instance
 	 * @param img the single-level cached cell image
 	 * @param axes per-axis calibration for the single level, in imglib2 F-order
+	 * @return the one-level pyramid
 	 */
 	public static < T extends NativeType< T > & RealType< T > > PyramidContents< T > singleLevelWithPlaceholderCalibration(
 			final String name, final T type, final CachedCellImg< T, ? > img, final AxisCalibration[] axes )
@@ -637,7 +700,12 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 			return this;
 		}
 
-		/** See {@link PyramidContents#hasPlaceholderCalibration()}. Defaults to {@code false}. */
+		/**
+		 * See {@link PyramidContents#hasPlaceholderCalibration()}. Defaults to {@code false}.
+		 *
+		 * @param h whether the calibration is a placeholder
+		 * @return this builder
+		 */
 		public Builder< T > hasPlaceholderCalibration( final boolean h )
 		{
 			this.hasPlaceholderCalibration = h;
