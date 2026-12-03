@@ -101,15 +101,15 @@ public class OmeZarr
 
 	private final PyramidBackend backend;
 
-	private final Integer preferredMaxWidth;
+	private Integer preferredMaxWidth;
 
-	private final Consumer< String > errorHandler;
+	private Consumer< String > errorHandler;
 
 	private final Predicate< String > openAnywayConfirmation;
 
-	private final SharedQueue sharedQueue;
+	private SharedQueue sharedQueue;
 
-	private final ReadOptions readOptions;
+	private ReadOptions readOptions = new ReadOptions();
 
 	private PyramidContents< ? > cachedContents;
 
@@ -144,21 +144,25 @@ public class OmeZarr
 			final Integer preferredMaxWidth, final Consumer< String > errorHandler,
 			final Predicate< String > openAnywayConfirmation )
 	{
-		this( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, null, new ReadOptions() );
-	}
-
-	private OmeZarr( final URI inputUri, final Context context, final PyramidBackend backend,
-			final Integer preferredMaxWidth, final Consumer< String > errorHandler,
-			final Predicate< String > openAnywayConfirmation, final SharedQueue sharedQueue, final ReadOptions readOptions )
-	{
 		this.inputUri = inputUri;
 		this.context = context;
 		this.backend = backend;
 		this.preferredMaxWidth = preferredMaxWidth;
 		this.errorHandler = errorHandler;
 		this.openAnywayConfirmation = openAnywayConfirmation;
-		this.sharedQueue = sharedQueue;
-		this.readOptions = readOptions;
+	}
+
+	/**
+	 * A copy of {@code other} for the {@code with...} methods to change one setting
+	 * of. It does not share {@code other}'s cached {@link PyramidContents}.
+	 */
+	private OmeZarr( final OmeZarr other )
+	{
+		this( other.inputUri, other.context, other.backend, other.preferredMaxWidth, other.errorHandler,
+				other.openAnywayConfirmation );
+		sharedQueue = other.sharedQueue;
+		readOptions = other.readOptions;
+		cachedContents = null;
 	}
 
 	/**
@@ -171,8 +175,9 @@ public class OmeZarr
 	 */
 	public OmeZarr withPreferredMaxWidth( final Integer preferredMaxWidth )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue,
-				readOptions );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.preferredMaxWidth = preferredMaxWidth;
+		return copy;
 	}
 
 	/**
@@ -185,8 +190,9 @@ public class OmeZarr
 	 */
 	public OmeZarr withCellCacheConfig( final CellCacheConfig cellCacheConfig )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue,
-				readOptions.withCellCacheConfig( cellCacheConfig ) );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.readOptions = readOptions.withCellCacheConfig( cellCacheConfig );
+		return copy;
 	}
 
 	/**
@@ -198,8 +204,9 @@ public class OmeZarr
 	 */
 	public OmeZarr withErrorHandler( final Consumer< String > errorHandler )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue,
-				readOptions );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.errorHandler = errorHandler;
+		return copy;
 	}
 
 	/**
@@ -214,8 +221,9 @@ public class OmeZarr
 	 */
 	public OmeZarr withSharedQueue( final SharedQueue sharedQueue )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue,
-				readOptions );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.sharedQueue = sharedQueue;
+		return copy;
 	}
 
 	/**
