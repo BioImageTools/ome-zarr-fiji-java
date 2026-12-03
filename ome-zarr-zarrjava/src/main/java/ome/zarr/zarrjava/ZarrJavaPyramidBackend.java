@@ -88,6 +88,7 @@ import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.AbstractPyramidBackend;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.metadata.AxisCalibration;
 import ome.zarr.imglib2.metadata.Omero;
@@ -138,7 +139,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
-	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri )
+	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri, final ReadOptions options )
 	{
 		final MultiscaleImage multiscaleImage = openMultiscaleImage( inputUri );
 		final MultiscalesEntry entry = readMultiscalesEntry( multiscaleImage, inputUri );
@@ -397,7 +398,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	 */
 	@Override
 	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadLevelFromParent(
-			final URI parentUri, final URI arrayUri )
+			final URI parentUri, final URI arrayUri, final ReadOptions options )
 	{
 		final MultiscaleImage parent;
 		final MultiscalesEntry entry;
@@ -461,7 +462,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	 * which only a Zarr v3 array has; a Zarr v2 array therefore declines.
 	 */
 	@Override
-	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( final URI arrayUri )
+	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( final URI arrayUri,
+			final ReadOptions options )
 	{
 		if ( arrayUri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );

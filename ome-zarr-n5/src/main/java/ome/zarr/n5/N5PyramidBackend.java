@@ -74,6 +74,7 @@ import ome.zarr.imglib2.util.Affine3DUtils;
 import ome.zarr.imglib2.s3.AwsProfiles;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
@@ -132,7 +133,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
-	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri )
+	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri, final ReadOptions options )
 	{
 		final N5Reader reader;
 		final N5TreeNode treeNode = new N5TreeNode( "" );
@@ -253,7 +254,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	 */
 	@Override
 	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadLevelFromParent(
-			final URI parentUri, final URI arrayUri )
+			final URI parentUri, final URI arrayUri, final ReadOptions options )
 	{
 		final OmeNgffMetadata parentMetadata;
 		final Multiscale multiscale;
@@ -302,7 +303,8 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	 * therefore declines.
 	 */
 	@Override
-	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( final URI arrayUri )
+	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( final URI arrayUri,
+			final ReadOptions options )
 	{
 		final DatasetAttributes attributes;
 		// The reader that backs the returned image is opened separately below and must stay open.

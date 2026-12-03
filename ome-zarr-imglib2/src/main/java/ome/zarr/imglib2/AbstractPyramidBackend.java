@@ -103,13 +103,27 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	/**
 	 * {@inheritDoc}
 	 * <p>
+	 * Reads with {@link ReadOptions#DEFAULT}, see {@link #read(URI, ReadOptions)}.
+	 */
+	@Override
+	public final < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri )
+	{
+		return read( inputUri, ReadOptions.DEFAULT );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
 	 * Reads {@code inputUri} as a multiscales group via
 	 * {@link #readMultiscale}, falling back to {@link #readSingleArray} when that
 	 * reports the node carries no multiscales metadata.
 	 */
 	@Override
-	public final < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri )
+	public final < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri,
+			final ReadOptions options )
 	{
+		if ( options == null )
+			throw new IllegalArgumentException( "No read options given" );
 		if ( inputUri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
 		// Checked here so that it does not need to be repeated for all backends.
@@ -118,7 +132,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 			throw new AwsProfileNotFoundException( inputUri.toString(), awsProfile );
 		try
 		{
-			return readMultiscaleOrSingleArray( inputUri );
+			return readMultiscaleOrSingleArray( inputUri, options );
 		}
 		catch ( NoClassDefFoundError e )
 		{
@@ -127,17 +141,17 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	}
 
 	private < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscaleOrSingleArray(
-			final URI inputUri )
+			final URI inputUri, final ReadOptions options )
 	{
 		try
 		{
-			return readMultiscale( inputUri );
+			return readMultiscale( inputUri, options );
 		}
 		catch ( NotAMultiscaleImageException e )
 		{
 			// The location is a bare array (a single resolution level), not a
 			// multiscales group. Read it as a one-level pyramid instead.
-			return readSingleArray( inputUri );
+			return readSingleArray( inputUri, options );
 		}
 	}
 
@@ -147,13 +161,14 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 *
 	 * @param <T> pixel type
 	 * @param inputUri location of the OME-Zarr node to read
+	 * @param options how to read it
 	 * @return the group as a pyramid of one or more resolution levels
 	 * @throws NotAMultiscaleImageException if the node carries no multiscales
 	 *   metadata — this is what makes {@link #read} fall back to
 	 *   {@link #readSingleArray}, so it must be thrown rather than reported some
 	 *   other way
 	 */
-	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( URI inputUri );
+	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( URI inputUri, ReadOptions options );
 
 	/**
 	 * Reads the array at {@code arrayUri} as a one-level pyramid, trying in order:
@@ -174,23 +189,25 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 *
 	 * @param <T> pixel type
 	 * @param arrayUri location of the array node (a single resolution level)
+	 * @param options how to read it
 	 * @return the level as a one-level {@link PyramidContents}
 	 * @throws SingleArrayAxesUnknownException if neither hook can read the array
 	 * @throws NotAMultiscaleImageException if there is no readable array at
 	 *   {@code arrayUri} at all
 	 */
-	protected final < T extends NativeType< T > & RealType< T > > PyramidContents< T > readSingleArray( final URI arrayUri )
+	protected final < T extends NativeType< T > & RealType< T > > PyramidContents< T > readSingleArray( final URI arrayUri,
+			final ReadOptions options )
 	{
 		if ( arrayUri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
 		final URI parentUri = ZarrUtils.parentUri( arrayUri );
 		if ( parentUri != null )
 		{
-			final PyramidContents< T > viaParent = tryReadLevelFromParent( parentUri, arrayUri );
+			final PyramidContents< T > viaParent = tryReadLevelFromParent( parentUri, arrayUri, options );
 			if ( viaParent != null )
 				return viaParent;
 		}
-		final PyramidContents< T > nodeOnly = tryReadArrayNodeOnly( arrayUri );
+		final PyramidContents< T > nodeOnly = tryReadArrayNodeOnly( arrayUri, options );
 		if ( nodeOnly != null )
 		{
 			logger.warn( "Opening {} with a placeholder calibration: its axis names are correct, but "
@@ -209,11 +226,12 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * @param <T> pixel type
 	 * @param parentUri location of the presumed parent multiscales group
 	 * @param arrayUri location of the array node being read
+	 * @param options how to read it
 	 * @return the level as a one-level pyramid, or {@code null} when the parent is
 	 *   not a readable multiscales group or does not list this array
 	 */
 	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadLevelFromParent(
-			URI parentUri, URI arrayUri );
+			URI parentUri, URI arrayUri, ReadOptions options );
 
 	/**
 	 * Attempts to read {@code arrayUri} purely from its own metadata, without a
@@ -223,10 +241,12 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 *
 	 * @param <T> pixel type
 	 * @param arrayUri location of the array node being read
+	 * @param options how to read it
 	 * @return the array as a one-level pyramid, or {@code null} when it declares
 	 *   no usable axis names of its own (e.g. a Zarr v2 array)
 	 * @throws NotAMultiscaleImageException if there is no readable array at
 	 *   {@code arrayUri} at all (e.g., a group, a wrong/missing location)
 	 */
-	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( URI arrayUri );
+	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( URI arrayUri,
+			ReadOptions options );
 }
