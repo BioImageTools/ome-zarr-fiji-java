@@ -44,7 +44,9 @@ public class ReaderLibraryUnavailableException extends StoreAccessException
 		this.missingClass = missingClassName( cause );
 	}
 
-	/** The class that could not be linked, in binary (dotted) notation. */
+	/**
+	 * @return the class that could not be linked, in binary (dotted) notation
+	 */
 	public String getMissingClass()
 	{
 		return missingClass;
