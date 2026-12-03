@@ -57,13 +57,17 @@ public class ZarrAccessException extends RuntimeException
 		this.statusCode = statusCode;
 	}
 
-	/** The location that could not be looked into. */
+	/**
+	 * @return the location that could not be looked into
+	 */
 	public URI getUri()
 	{
 		return uri;
 	}
 
-	/** The HTTP status, or {@code -1} if there was no HTTP answer. */
+	/**
+	 * @return the HTTP status, or {@code -1} if there was no HTTP answer
+	 */
 	public int getStatusCode()
 	{
 		return statusCode;

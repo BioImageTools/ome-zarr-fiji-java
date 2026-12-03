@@ -51,7 +51,9 @@ public class ZipArchiveUnsupportedException extends StoreAccessException
 		this.backendName = backendName;
 	}
 
-	/** Display name of the backend that cannot read the archive. */
+	/**
+	 * @return the display name of the backend that cannot read the archive
+	 */
 	public String getBackendName()
 	{
 		return backendName;

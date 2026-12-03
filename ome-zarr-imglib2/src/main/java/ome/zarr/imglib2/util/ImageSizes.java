@@ -48,6 +48,13 @@ public final class ImageSizes
 
 	/**
 	 * Number of pixels (voxels) of an image with the given extents.
+	 *
+	 * @param x extent along that axis, {@code 1} for an absent one
+	 * @param y extent along that axis, {@code 1} for an absent one
+	 * @param z extent along that axis, {@code 1} for an absent one
+	 * @param c extent along that axis, {@code 1} for an absent one
+	 * @param t extent along that axis, {@code 1} for an absent one
+	 * @return the product of the extents
 	 */
 	public static long numPixels( final long x, final long y, final long z, final long c, final long t )
 	{
@@ -58,6 +65,14 @@ public final class ImageSizes
 	 * Uncompressed size in bytes of an image with the given extents and pixel
 	 * type, i.e. {@link #numPixels} times {@link RealType#getBitsPerPixel()},
 	 * rounded up to whole bytes.
+	 *
+	 * @param x extent along that axis, {@code 1} for an absent one
+	 * @param y extent along that axis, {@code 1} for an absent one
+	 * @param z extent along that axis, {@code 1} for an absent one
+	 * @param c extent along that axis, {@code 1} for an absent one
+	 * @param t extent along that axis, {@code 1} for an absent one
+	 * @param type the pixel type
+	 * @return the size in bytes
 	 */
 	public static long uncompressedBytes( final long x, final long y, final long z, final long c, final long t,
 			final RealType< ? > type )
@@ -69,6 +84,9 @@ public final class ImageSizes
 	 * Formats a byte count in 1024-based units labeled KB, MB, GB, …, e.g.
 	 * {@code "64.0 MB"} for 64 × 1024² bytes. This matches the size ImageJ shows
 	 * in an image window's subtitle, which also divides by 1024 and says "MB".
+	 *
+	 * @param bytes the byte count
+	 * @return the formatted size
 	 */
 	public static String formatBytes( final long bytes )
 	{
@@ -79,6 +97,9 @@ public final class ImageSizes
 	 * Formats a pixel count with decimal (SI) prefixes, e.g. {@code "12.6 Mpx"}
 	 * for 12.6 megapixels. Pixel counts are always decimal, as for camera
 	 * megapixels.
+	 *
+	 * @param pixels the pixel count
+	 * @return the formatted count
 	 */
 	public static String formatPixels( final long pixels )
 	{

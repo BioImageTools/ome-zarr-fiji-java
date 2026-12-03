@@ -76,6 +76,10 @@ public final class CellPrefetcher
 	 * Loads every cell of {@code img} that intersects {@code interval} on {@code executor} and
 	 * waits until all are loaded.
 	 *
+	 * @param img the image whose cells to load
+	 * @param interval the region to load, clipped to {@code img}
+	 * @param executor runs the loads
+	 * @param progress told about each loaded cell
 	 * @throws InterruptedException if interrupted while waiting. The loads not yet done are
 	 *   canceled.
 	 * @throws IllegalStateException if loading a cell failed, with the loader's exception as cause

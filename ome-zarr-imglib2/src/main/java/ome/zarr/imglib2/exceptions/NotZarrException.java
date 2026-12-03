@@ -51,7 +51,9 @@ public class NotZarrException extends RuntimeException
 		this.uri = uri;
 	}
 
-	/** The location that is not Zarr. */
+	/**
+	 * @return the location that is not Zarr
+	 */
 	public URI getUri()
 	{
 		return uri;
