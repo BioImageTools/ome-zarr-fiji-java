@@ -106,6 +106,8 @@ public interface PyramidBackend
 
 	/**
 	 * Name of the library behind this backend.
+	 *
+	 * @return the name for user-facing messages
 	 */
 	default String getName()
 	{
