@@ -138,7 +138,8 @@ public final class ImageLabel
 	 * Values are what the JSON holds: {@code String}, {@code Boolean},
 	 * {@code List}, {@code Map} or a number. Numbers at the top level are
 	 * normalized to {@code Long} if integral and {@code Double} otherwise, so
-	 * they do not depend on the JSON library the reader backend uses.
+	 * they do not depend on the JSON library the reader backend uses. Nested
+	 * lists and maps are unmodifiable too.
 	 */
 	public static final class Property
 	{
@@ -151,7 +152,7 @@ public final class ImageLabel
 			this.labelValue = labelValue;
 			this.values = new LinkedHashMap<>();
 			if ( values != null )
-				values.forEach( ( key, value ) -> this.values.put( key, normalize( value ) ) );
+				values.forEach( ( key, value ) -> this.values.put( key, unmodifiable( normalize( value ) ) ) );
 		}
 
 		public int labelValue()
@@ -167,6 +168,27 @@ public final class ImageLabel
 		public Map< String, Object > values()
 		{
 			return Collections.unmodifiableMap( values );
+		}
+
+		/**
+		 * Unmodifiable deep copy of a JSON list or object, so that nested values
+		 * cannot change the metadata that all openers share.
+		 */
+		private static Object unmodifiable( final Object value )
+		{
+			if ( value instanceof List )
+			{
+				final List< Object > copy = new ArrayList<>();
+				( ( List< ? > ) value ).forEach( element -> copy.add( unmodifiable( element ) ) );
+				return Collections.unmodifiableList( copy );
+			}
+			if ( value instanceof Map )
+			{
+				final Map< Object, Object > copy = new LinkedHashMap<>();
+				( ( Map< ?, ? > ) value ).forEach( ( key, element ) -> copy.put( key, unmodifiable( element ) ) );
+				return Collections.unmodifiableMap( copy );
+			}
+			return value;
 		}
 
 		private static Object normalize( final Object value )
