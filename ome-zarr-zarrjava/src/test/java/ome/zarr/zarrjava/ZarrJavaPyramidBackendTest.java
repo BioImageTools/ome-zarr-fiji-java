@@ -38,6 +38,8 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
 
 import com.sun.net.httpserver.HttpServer;
 
@@ -45,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.scijava.Context;
 
+import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.imglib2.PyramidBackendTestBase;
 import ome.zarr.ZarrTestUtils;
@@ -56,6 +59,20 @@ class ZarrJavaPyramidBackendTest implements PyramidBackendTestBase
 	{
 		Path path = ZarrTestUtils.resourcePath( resource );
 		return new ZarrJavaPyramidBackend().read( path.toUri() );
+	}
+
+	@Override
+	public PyramidBackend backend()
+	{
+		return new ZarrJavaPyramidBackend();
+	}
+
+	@Test
+	void declaresItsNameAndSupportedOmeVersions()
+	{
+		final ZarrJavaPyramidBackend backend = new ZarrJavaPyramidBackend();
+		assertEquals( "zarr-java", backend.getName() );
+		assertEquals( new HashSet<>( Arrays.asList( "0.4", "0.5" ) ), backend.supportedOmeVersions() );
 	}
 
 	@Test
