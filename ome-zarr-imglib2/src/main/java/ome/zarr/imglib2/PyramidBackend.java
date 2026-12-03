@@ -91,6 +91,20 @@ public interface PyramidBackend
 	< T extends NativeType< T > & RealType< T > > PyramidContents< T > read( URI inputUri );
 
 	/**
+	 * Like {@link #read(URI)}, with options for how to read. A backend that does
+	 * not support an option ignores it.
+	 *
+	 * @param <T> pixel type of the image being read
+	 * @param inputUri location of the OME-Zarr node to read, see {@link #read(URI)}
+	 * @param options how to read it
+	 * @return the image as an immutable {@link PyramidContents} of one or more resolution levels
+	 */
+	default < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri, final ReadOptions options )
+	{
+		return read( inputUri );
+	}
+
+	/**
 	 * Name of the library behind this backend.
 	 */
 	default String getName()
