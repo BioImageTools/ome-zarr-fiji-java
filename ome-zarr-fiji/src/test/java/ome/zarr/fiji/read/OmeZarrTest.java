@@ -207,6 +207,53 @@ class OmeZarrTest
 	}
 
 	/**
+	 * A dataset declaring an OME-Zarr version the backend does not support:
+	 * without the offer it is reported as an error, with it the user is asked,
+	 * declining reads nothing and is no error, and accepting reads it without the
+	 * version check.
+	 * <p>
+	 * N5 only: zarr-java reads 0.6, and cannot parse a version it does not know
+	 * even without the check.
+	 */
+	@Test
+	void unsupportedOmeVersionIsReadOnlyIfTheUserAgrees( @TempDir Path tempDir ) throws Exception
+	{
+		PyramidBackend backend = new N5PyramidBackend();
+		Path v06 = ZarrTestUtils.copyDatasetDeclaringOmeVersion( "ome/zarr/testdata/5d_testing/5d_dataset_v5.ome.zarr",
+				tempDir.resolve( "v06.zarr" ), "0.6" );
+		try (Context context = new Context())
+		{
+			AtomicReference< String > capturedError = new AtomicReference<>();
+			AtomicReference< String > shownMessage = new AtomicReference<>();
+			// the default is to not offer to read anyway. the possible positive answer of the user is however already in the lambda.
+			OmeZarr notOffering = new OmeZarr( v06.toUri(), context, backend, null, capturedError::set, message -> {
+				shownMessage.set( message );
+				return true;
+			} );
+
+			assertNull( notOffering.readPyramidalDataset() );
+			assertNull( shownMessage.get(), "Without the offer, the user must not be asked" );
+			assertTrue( capturedError.get().contains( "OME-Zarr 0.6" ), "Unexpected error: " + capturedError.get() );
+
+			capturedError.set( null );
+			// The offer is made, but the user declines, so nothing is read and no error is reported.
+			OmeZarr declining = new OmeZarr( v06.toUri(), context, backend, null, capturedError::set, message -> {
+				shownMessage.set( message );
+				return false;
+			} ).withReadAnywayOffered( true );
+
+			assertNull( declining.readPyramidalDataset() );
+			assertNull( capturedError.get(), "Declining is a user choice, not an error" );
+			assertTrue( shownMessage.get().contains( "OME-Zarr 0.6" ), "Unexpected question: " + shownMessage.get() );
+
+			// The offer is made, and the user accepts with a positive answer, so the dataset is read without the version check.
+			PyramidalDataset dataset = notOffering.withReadAnywayOffered( true ).readPyramidalDataset();
+			assertNotNull( dataset, "Accepting must read the dataset" );
+			assertEquals( 2, dataset.getPyramidContents().numResolutionLevels() );
+		}
+	}
+
+	/**
 	 * A nested Zarr v3 level has no parent multiscales group to state a scale or
 	 * unit, so its calibration is a placeholder and the user is asked before it is
 	 * shown — declining opens nothing, and is not an error.
