@@ -72,7 +72,9 @@ public final class Omero
 		return rdefs;
 	}
 
-	/** Unmodifiable, or {@code null} if the metadata lists no channels. */
+	/**
+	 * @return the channels, unmodifiable, or {@code null} if the metadata lists none
+	 */
 	public List< Channel > channels()
 	{
 		return channels == null ? null : Collections.unmodifiableList( channels );
@@ -152,7 +154,9 @@ public final class Omero
 			return color;
 		}
 
-		/** {@link #color()} as a {@link Color}, or {@code null} if it is missing or not an {@code RRGGBB} hex string. */
+		/**
+		 * @return {@link #color()} as a {@link Color}, or {@code null} if it is missing or not an {@code RRGGBB} hex string
+		 */
 		public Color awtColor()
 		{
 			if ( color == null )
