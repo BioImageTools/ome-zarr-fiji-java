@@ -28,7 +28,9 @@
  */
 package ome.zarr.n5;
 
+import net.imglib2.IterableInterval;
 import net.imglib2.cache.img.CachedCellImg;
+import net.imglib2.img.basictypeaccess.AccessFlags;
 import net.imglib2.realtransform.AffineTransform3D;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
@@ -61,6 +63,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -81,6 +84,7 @@ import ome.zarr.imglib2.util.Affine3DUtils;
 import ome.zarr.imglib2.s3.AwsProfiles;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.CellCacheConfig;
 import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
@@ -123,7 +127,8 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 				final JsonObject object = json.getAsJsonObject().deepCopy();
 				final int labelValue = object.remove( "label-value" ).getAsInt();
 				final Map< String, Object > values = PROPERTY_VALUES_GSON
-						.fromJson( object, new TypeToken< Map< String, Object > >() {}.getType() );
+						.fromJson( object, new TypeToken< Map< String, Object > >()
+						{}.getType() );
 				return new ImageLabel.Property( labelValue, values );
 			} )
 			.create();
@@ -169,7 +174,8 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
-	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri, final ReadOptions options )
+	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri,
+			final ReadOptions options )
 	{
 		final N5Reader reader;
 		final N5TreeNode treeNode = new N5TreeNode( "" );
@@ -201,7 +207,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		final CachedCellImg< T, ? >[] cachedCellImgs = Cast.unchecked( new CachedCellImg[ numResolutionLevels ] );
 		for ( final ResolutionLevel level : multiscale.getLevels() )
 		{
-			cachedCellImgs[ level.index ] = N5Utils.openVolatile( reader, level.datasetPath );
+			cachedCellImgs[ level.index ] = openCellImg( reader, level.datasetPath, options );
 		}
 
 		final AxisCalibration[][] axesPerLevel = new AxisCalibration[ numResolutionLevels ][];
@@ -321,8 +327,23 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		final SpatialMetadataGroup< ? > spatialMetadata = Cast.unchecked( parentMetadata );
 		final AffineTransform3D transform = spatialMetadata.spatialTransforms3d()[ matched.index ];
 		final T type = N5Utils.type( multiscale.getDataType() );
-		final CachedCellImg< T, ? > img = N5Utils.openVolatile( openReader( parentUri ), matched.datasetPath );
+		final CachedCellImg< T, ? > img = openCellImg( openReader( parentUri ), matched.datasetPath, options ); // NB: The parent's reader plus the match level's dataset path read the dropped array itself here.
 		return PyramidContents.singleLevel( multiscale.getName(), type, transform, img, createAxisCalibrations( matched ), omero );
+	}
+
+	/**
+	 * The default {@link CellCacheConfig#softRef()} keeps {@code N5Utils.openVolatile},
+	 * which also opens N5 label multisets. Every other cell cache goes through the
+	 * {@code LoaderCache} factory of {@code N5Utils.open}.
+	 */
+	private static < T extends NativeType< T > > CachedCellImg< T, ? > openCellImg( final N5Reader reader,
+			final String datasetPath, final ReadOptions options )
+	{
+		final CellCacheConfig cellCacheConfig = options.getCellCacheConfig();
+		if ( cellCacheConfig.equals( CellCacheConfig.softRef() ) )
+			return N5Utils.openVolatile( reader, datasetPath );
+		return N5Utils.open( reader, datasetPath, ( Consumer< IterableInterval< T > > ) img -> {},
+				dataType -> cellCacheConfig.createLoaderCache(), AccessFlags.setOf( AccessFlags.VOLATILE ) );
 	}
 
 	private static ResolutionLevel levelForChild( final Multiscale multiscale, final URI arrayUri )
@@ -362,7 +383,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		final DataType dataType = attributes.getDataType();
 		final T type = N5Utils.type( dataType );
 		final AxisCalibration[] axes = AxisCalibration.createPlaceholderCalibration( axisNames );
-		final CachedCellImg< T, ? > img = N5Utils.openVolatile( openReader( arrayUri ), "" );
+		final CachedCellImg< T, ? > img = openCellImg( openReader( arrayUri ), "", options );
 		return PyramidContents.singleLevelWithPlaceholderCalibration( ZarrUtils.lastSegment( arrayUri ), type, img, axes );
 	}
 

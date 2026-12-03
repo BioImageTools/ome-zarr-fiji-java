@@ -46,6 +46,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.scijava.Context;
 
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidBackendTestBase;
 import ome.zarr.ZarrTestUtils;
 
@@ -56,6 +57,12 @@ class ZarrJavaPyramidBackendTest implements PyramidBackendTestBase
 	{
 		Path path = ZarrTestUtils.resourcePath( resource );
 		return new ZarrJavaPyramidBackend().read( path.toUri() );
+	}
+
+	@Override
+	public PyramidBackend backend()
+	{
+		return new ZarrJavaPyramidBackend();
 	}
 
 	@Test
