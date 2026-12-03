@@ -35,8 +35,37 @@ package ome.zarr.imglib2;
 public final class ReadOptions
 {
 	/** Read the way {@link PyramidBackend#read(java.net.URI)} does. */
-	public static final ReadOptions DEFAULT = new ReadOptions();
+	public static final ReadOptions DEFAULT = new ReadOptions( null );
 
-	private ReadOptions()
-	{}
+	private final Integer maxCachedCells;
+
+	private ReadOptions( final Integer maxCachedCells )
+	{
+		this.maxCachedCells = maxCachedCells;
+	}
+
+	/**
+	 * Without this, every loaded cell stays cached until memory runs low (soft
+	 * references, the ImgLib2 default).
+	 *
+	 * @param maxCachedCells most cells (chunks) kept strongly per resolution level,
+	 *   the rest only weakly. {@code 0} keeps none beyond those still in use, for
+	 *   callers with a pixel cache of their own.
+	 * @return a copy with that cell cache bound
+	 * @throws IllegalArgumentException if {@code maxCachedCells} is negative
+	 */
+	public ReadOptions withMaxCachedCells( final int maxCachedCells )
+	{
+		if ( maxCachedCells < 0 )
+			throw new IllegalArgumentException( "maxCachedCells must not be negative: " + maxCachedCells );
+		return new ReadOptions( maxCachedCells );
+	}
+
+	/**
+	 * @return the cell cache bound, or {@code null} for none, see {@link #withMaxCachedCells(int)}
+	 */
+	public Integer getMaxCachedCells()
+	{
+		return maxCachedCells;
+	}
 }

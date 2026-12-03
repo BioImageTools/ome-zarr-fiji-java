@@ -64,6 +64,7 @@ import dev.zarr.zarrjava.store.StoreHandle;
 import net.imglib2.cache.img.CachedCellImg;
 import net.imglib2.cache.img.ReadOnlyCachedCellImgFactory;
 import net.imglib2.cache.img.ReadOnlyCachedCellImgOptions;
+import net.imglib2.cache.img.optional.CacheOptions.CacheType;
 import net.imglib2.realtransform.AffineTransform3D;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
@@ -165,7 +166,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final CachedCellImg< T, ? >[] cachedCellImgs = Cast.unchecked( new CachedCellImg[ numResolutionLevels ] );
 		for ( int level = 0; level < numResolutionLevels; level++ )
 		{
-			cachedCellImgs[ level ] = createCellImg( openLevel( multiscaleImage, level, inputUri ), type );
+			cachedCellImgs[ level ] = createCellImg( openLevel( multiscaleImage, level, inputUri ), type, options );
 		}
 
 		final AxisCalibration[][] axesPerLevel = new AxisCalibration[ numResolutionLevels ][];
@@ -474,7 +475,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			logger.debug( "Parent multiscales at {} does not list child array {}", parentUri, arrayUri );
 			return null;
 		}
-		return buildSingleLevelFromParent( parent, entry, levelIndex, arrayUri );
+		return buildSingleLevelFromParent( parent, entry, levelIndex, arrayUri, options );
 	}
 
 	private static int levelIndexForChild( final MultiscalesEntry entry, final URI arrayUri )
@@ -491,11 +492,12 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	private static < T extends NativeType< T > & RealType< T > > PyramidContents< T > buildSingleLevelFromParent(
-			final MultiscaleImage parent, final MultiscalesEntry entry, final int levelIndex, final URI arrayUri )
+			final MultiscaleImage parent, final MultiscalesEntry entry, final int levelIndex, final URI arrayUri,
+			final ReadOptions options )
 	{
 		final Array arr = openLevel( parent, levelIndex, arrayUri );
 		final T type = typeForZarrDataType( arr.metadata().dataType().getMA2DataType() );
-		final CachedCellImg< T, ? > img = createCellImg( arr, type );
+		final CachedCellImg< T, ? > img = createCellImg( arr, type, options );
 
 		final int numDimensions = img.numDimensions();
 		final double[] level0Scales = getLevel0Scales( entry, numDimensions );
@@ -539,7 +541,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		if ( names.length == 0 )
 			return null;
 		final T type = typeForZarrDataType( arr.metadata().dataType().getMA2DataType() );
-		final CachedCellImg< T, ? > img = createCellImg( arr, type );
+		final CachedCellImg< T, ? > img = createCellImg( arr, type, options );
 		final AxisCalibration[] axes = AxisCalibration.createPlaceholderCalibration( names );
 		return PyramidContents.singleLevelWithPlaceholderCalibration( ZarrUtils.lastSegment( arrayUri ), type, img, axes );
 	}
@@ -562,11 +564,14 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	private static < T extends NativeType< T > & RealType< T > > CachedCellImg< T, ? > createCellImg(
-			final Array arr, final T type )
+			final Array arr, final T type, final ReadOptions options )
 	{
 		final long[] imgShape = reverseToLong( arr.metadata().shape );
 		final int[] imgChunk = reverseToInt( arr.metadata().chunkShape() );
-		final ReadOnlyCachedCellImgOptions opts = ReadOnlyCachedCellImgOptions.options().cellDimensions( imgChunk );
+		ReadOnlyCachedCellImgOptions opts = ReadOnlyCachedCellImgOptions.options().cellDimensions( imgChunk );
+		final Integer maxCachedCells = options.getMaxCachedCells();
+		if ( maxCachedCells != null )
+			opts = opts.cacheType( CacheType.BOUNDED ).maxCacheSize( maxCachedCells );
 		return new ReadOnlyCachedCellImgFactory().create( imgShape, type, new ZarrJavaCellLoader<>( arr ), opts );
 	}
 
