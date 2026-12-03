@@ -30,6 +30,7 @@ package ome.zarr.fiji.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -53,6 +54,14 @@ class BdvUtilsTest
 	private static final String SPOTS = "ome/zarr/testdata/bdv_testing/logo_spots.ome.zarr";
 
 	private static final String LABELS = "ome/zarr/testdata/bdv_testing/logo_labels.ome.zarr";
+
+	/** {@code show} runs on the EDT, and an exception thrown there reaches the calling thread unwrapped. */
+	@Test
+	void showRethrowsExceptionFromEdt()
+	{
+		assertTrue( !SwingUtilities.isEventDispatchThread() );
+		assertThrows( NullPointerException.class, () -> BdvUtils.show( null, null ) );
+	}
 
 	/** Two OME-Zarrs end up in one BDV window, as one pyramidal each. */
 	@Test
