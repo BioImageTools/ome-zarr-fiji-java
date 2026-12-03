@@ -29,6 +29,8 @@
 package ome.zarr.imglib2;
 
 import java.net.URI;
+import java.util.Collections;
+import java.util.Set;
 
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
@@ -87,6 +89,9 @@ public interface PyramidBackend
 	 *   location is a single array whose axes cannot be determined — it declares
 	 *   no {@code dimension_names} and no parent multiscales metadata listing it
 	 *   could be read (e.g. a lone Zarr v2 level)
+	 * @throws ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException if the
+	 *   location declares an OME-Zarr version that is not among
+	 *   {@link #supportedOmeVersions()}
 	 */
 	< T extends NativeType< T > & RealType< T > > PyramidContents< T > read( URI inputUri );
 
@@ -112,5 +117,17 @@ public interface PyramidBackend
 	default String getName()
 	{
 		return getClass().getSimpleName();
+	}
+
+	/**
+	 * OME-Zarr versions this backend reads correctly, as they appear in the
+	 * metadata ({@code "0.4"}, {@code "0.5"}, ...).
+	 *
+	 * @return the supported versions, or an empty set (the default) for a backend
+	 *   that does not check
+	 */
+	default Set< String > supportedOmeVersions()
+	{
+		return Collections.emptySet();
 	}
 }
