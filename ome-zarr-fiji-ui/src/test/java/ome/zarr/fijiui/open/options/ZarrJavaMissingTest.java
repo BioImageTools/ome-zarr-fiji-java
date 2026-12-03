@@ -125,6 +125,13 @@ class ZarrJavaMissingTest
 				any(), eq( DialogPrompt.MessageType.INFORMATION_MESSAGE ) );
 	}
 
+	/** A backend that is not installed is never recommended, even though it would read the version. */
+	@Test
+	void missingZarrJavaIsNotRecommended()
+	{
+		assertNull( OmeZarrBackend.N5.otherSupporting( "0.4" ) );
+	}
+
 	/** The settings dialog offers only N5, preselects it, and points to the update site. */
 	@Test
 	void settingsDialogOffersOnlyN5() throws Exception
