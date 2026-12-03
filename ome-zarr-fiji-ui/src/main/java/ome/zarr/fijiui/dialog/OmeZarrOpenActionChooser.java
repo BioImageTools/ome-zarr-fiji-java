@@ -38,6 +38,7 @@ import java.awt.AWTError;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.MouseInfo;
 import java.awt.Point;
 import java.lang.invoke.MethodHandles;
@@ -52,6 +53,8 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicHTML;
+import javax.swing.text.View;
 
 import ome.zarr.fiji.read.OmeZarr;
 import ome.zarr.fiji.open.OmeZarrOpener;
@@ -134,8 +137,9 @@ public class OmeZarrOpenActionChooser
 
 		final JDialog dialog = createDialog();
 		currentDialog = dialog;
-		dialog.getContentPane().add( titleLabel(), BorderLayout.NORTH );
-		dialog.getContentPane().add( openerGrid( dialog ), BorderLayout.CENTER );
+		final JPanel grid = openerGrid( dialog );
+		dialog.getContentPane().add( titleLabel( grid.getPreferredSize().width ), BorderLayout.NORTH );
+		dialog.getContentPane().add( grid, BorderLayout.CENTER );
 		setupCloseOnKeyboard( dialog );
 		dialog.pack();
 		positionDialog( dialog, mouseLocation );
@@ -144,14 +148,20 @@ public class OmeZarrOpenActionChooser
 	}
 
 	/**
-	 * The question, above the buttons
+	 * The question, above the buttons, wrapped to the width of the button grid,
+	 * so a larger font (as on Linux) adds a line instead of being cut off.
 	 */
-	private static JLabel titleLabel()
+	private static JLabel titleLabel( final int gridWidth )
 	{
-		final JLabel title = new JLabel( "<html>Choose how to open<br>the OME-Zarr</html>" );
-		title.setBorder( new EmptyBorder( 5, 6, 0, 5 ) );
+		final JLabel title = new JLabel( "<html>Choose how to open the OME-Zarr:</html>" );
+		final EmptyBorder border = new EmptyBorder( 5, 6, 0, 5 );
+		title.setBorder( border );
+		final Insets insets = border.getBorderInsets();
+		final View html = ( View ) title.getClientProperty( BasicHTML.propertyKey );
+		html.setSize( gridWidth - insets.left - ( float ) insets.right, 0 );
 		// Only the height counts: the grid alone sets the dialog width, so the text cannot stretch the buttons.
-		title.setPreferredSize( new Dimension( 0, title.getPreferredSize().height ) );
+		title.setPreferredSize( new Dimension( 0, ( int ) Math.ceil( html.getPreferredSpan( View.Y_AXIS ) )
+				+ insets.top + insets.bottom ) );
 		return title;
 	}
 
@@ -232,6 +242,7 @@ public class OmeZarrOpenActionChooser
 		final JDialog dialog = new JDialog();
 		dialog.setTitle( "OME-Zarr" );
 		dialog.setModal( true );
+		dialog.setResizable( false );
 		dialog.setAlwaysOnTop( true );
 		dialog.setDefaultCloseOperation( WindowConstants.DISPOSE_ON_CLOSE );
 		return dialog;
