@@ -270,6 +270,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * properties, source image), or {@code null} if unavailable. {@code null}
 	 * does not mean the image is not a label image: the specification only
 	 * recommends this metadata.
+	 *
+	 * @return the label metadata, or {@code null}
 	 */
 	public ImageLabel labelMetadata()
 	{
@@ -285,6 +287,8 @@ public final class PyramidContents< T extends NativeType< T > & RealType< T > >
 	 * {@link #labelMetadata()}), if it was read as a single resolution level, and
 	 * for zipped archives ({@code .ozx}), whose label images cannot be addressed
 	 * yet.
+	 *
+	 * @return the label image names, possibly empty
 	 */
 	public List< String > labelImageNames()
 	{

@@ -66,13 +66,21 @@ public final class ImageLabel
 		this.version = version;
 	}
 
-	/** Unmodifiable, or {@code null} if the metadata lists no colors. */
+	/**
+	 * Unmodifiable, or {@code null} if the metadata lists no colors.
+	 *
+	 * @return the colors of the label values, or {@code null}
+	 */
 	public List< Color > colors()
 	{
 		return colors == null ? null : Collections.unmodifiableList( colors );
 	}
 
-	/** Unmodifiable, or {@code null} if the metadata lists no properties. */
+	/**
+	 * Unmodifiable, or {@code null} if the metadata lists no properties.
+	 *
+	 * @return the properties of the label values, or {@code null}
+	 */
 	public List< Property > properties()
 	{
 		return properties == null ? null : Collections.unmodifiableList( properties );
@@ -86,6 +94,8 @@ public final class ImageLabel
 	/**
 	 * The {@code image-label} schema version, or {@code null}. Since OME-Zarr 0.5
 	 * the version is normally only stated once for the whole image.
+	 *
+	 * @return the schema version, or {@code null}
 	 */
 	public String version()
 	{
@@ -111,7 +121,11 @@ public final class ImageLabel
 			return labelValue;
 		}
 
-		/** Red, green, blue and alpha in {@code [0, 255]}, as a copy, or {@code null} if no color is given. */
+		/**
+		 * Red, green, blue and alpha in {@code [0, 255]}, as a copy, or {@code null} if no color is given.
+		 *
+		 * @return the RGBA components, or {@code null}
+		 */
 		public int[] rgba()
 		{
 			return rgba == null ? null : rgba.clone();
@@ -145,7 +159,11 @@ public final class ImageLabel
 			return labelValue;
 		}
 
-		/** Unmodifiable, without the {@code label-value} key. */
+		/**
+		 * Unmodifiable, without the {@code label-value} key.
+		 *
+		 * @return the properties of this label value
+		 */
 		public Map< String, Object > values()
 		{
 			return Collections.unmodifiableMap( values );
@@ -176,6 +194,8 @@ public final class ImageLabel
 		/**
 		 * Path of the image group, relative to the label image, or {@code null}
 		 * if not given. The specification's default is {@code "../../"}.
+		 *
+		 * @return the path of the image group, or {@code null}
 		 */
 		public String image()
 		{
