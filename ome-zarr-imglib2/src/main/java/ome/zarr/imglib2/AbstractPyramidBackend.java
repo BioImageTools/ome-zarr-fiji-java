@@ -168,7 +168,8 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 *   {@link #readSingleArray}, so it must be thrown rather than reported some
 	 *   other way
 	 */
-	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( URI inputUri, ReadOptions options );
+	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri,
+			final ReadOptions options );
 
 	/**
 	 * Reads the array at {@code arrayUri} as a one-level pyramid, trying in order:
@@ -231,7 +232,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 *   not a readable multiscales group or does not list this array
 	 */
 	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadLevelFromParent(
-			URI parentUri, URI arrayUri, ReadOptions options );
+			final URI parentUri, final URI arrayUri, final ReadOptions options );
 
 	/**
 	 * Attempts to read {@code arrayUri} purely from its own metadata, without a
@@ -247,6 +248,6 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * @throws NotAMultiscaleImageException if there is no readable array at
 	 *   {@code arrayUri} at all (e.g., a group, a wrong/missing location)
 	 */
-	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( URI arrayUri,
-			ReadOptions options );
+	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadArrayNodeOnly( final URI arrayUri,
+			final ReadOptions options );
 }
