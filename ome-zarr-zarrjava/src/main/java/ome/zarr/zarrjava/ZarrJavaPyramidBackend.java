@@ -34,8 +34,11 @@ import java.net.URI;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import dev.zarr.zarrjava.ZarrException;
 import dev.zarr.zarrjava.core.Array;
@@ -84,6 +87,7 @@ import org.slf4j.LoggerFactory;
 
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
+import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.PyramidLevelAccessException;
 import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
@@ -105,6 +109,10 @@ import ome.zarr.imglib2.metadata.ImageLabel.Source;
 public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 {
 	private static final Logger logger = LoggerFactory.getLogger( MethodHandles.lookup().lookupClass() );
+
+	/** The versions whose coordinate transformations this backend reads. */
+	private static final Set< String > SUPPORTED_OME_VERSIONS =
+			Collections.unmodifiableSet( new HashSet<>( Arrays.asList( "0.4", "0.5" ) ) );
 
 	public ZarrJavaPyramidBackend()
 	{
@@ -144,10 +152,16 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
+	public Set< String > supportedOmeVersions()
+	{
+		return SUPPORTED_OME_VERSIONS;
+	}
+
+	@Override
 	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri, final ReadOptions options )
 	{
-		final MultiscaleImage multiscaleImage = openMultiscaleImage( inputUri );
-		final MultiscalesEntry entry = readMultiscalesEntry( multiscaleImage, inputUri );
+		final MultiscaleImage multiscaleImage = openMultiscaleImage( inputUri, options );
+		final MultiscalesEntry entry = readMultiscalesEntry( multiscaleImage, inputUri, options );
 
 		final int numResolutionLevels = countResolutionLevels( multiscaleImage );
 
@@ -193,11 +207,11 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
-	protected List< String > readLabelImageNames( final URI imageUri )
+	protected List< String > readLabelImageNames( final URI imageUri, final ReadOptions options )
 	{
 		try
 		{
-			return openMultiscaleImage( imageUri ).getLabels();
+			return openMultiscaleImage( imageUri, options ).getLabels();
 		}
 		catch ( IOException | ZarrException e )
 		{
@@ -294,14 +308,14 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	// Store / path helpers
 	// ---------------------------------------------------------------------
 
-	private MultiscaleImage openMultiscaleImage( final URI uri )
+	private MultiscaleImage openMultiscaleImage( final URI uri, final ReadOptions options )
 	{
 		// Ahead of the try: the catch clauses below dereference uri themselves.
 		if ( uri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
 		try
 		{
-			return openMultiscaleImageFromHandle( resolveHandle( uri ), uri );
+			return openMultiscaleImageFromHandle( resolveHandle( uri ), uri, options );
 		}
 		catch ( StoreException e )
 		{
@@ -376,42 +390,76 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		return "s3".equalsIgnoreCase( uri.getScheme() );
 	}
 
-	private static MultiscaleImage openMultiscaleImageFromHandle( final StoreHandle handle, final URI uri )
+	private MultiscaleImage openMultiscaleImageFromHandle( final StoreHandle handle, final URI uri,
+			final ReadOptions options )
 	{
 		try
 		{
-			return MultiscaleImage.open( handle );
+			final MultiscaleImage image = MultiscaleImage.open( handle );
+			// Every MultiscaleImage zarr-java returns is a Group. The guard only keeps a
+			// future one that is not from failing here.
+			if ( image instanceof Group )
+				checkOmeVersion( omeVersion( ( ( Group ) image ).metadata().attributes() ), uri, options );
+			return image;
 		}
 		catch ( ZarrException | IOException e )
 		{
-			checkForBioformats2rawLayout( handle, uri );
+			checkGroupAttributes( handle, uri, options );
 			throw new NotAMultiscaleImageException( uri.toString(), e );
+		}
+		catch ( IllegalArgumentException e )
+		{
+			// What zarr-java throws for metadata it cannot map, e.g. the plain-string axes of v0.3.
+			checkGroupAttributes( handle, uri, options );
+			throw e;
 		}
 	}
 
 	/**
-	 * Reads the zarr.json attributes and throws {@link MultiImageDatasetException}
-	 * if the {@code bioformats2raw.layout} marker is present in the {@code ome}
-	 * attribute. Called after {@link MultiscaleImage#open} fails so we never
-	 * make an extra network round-trip for datasets that open normally.
+	 * Reads the group attributes and explains why the group is no multiscale
+	 * image: a {@link MultiImageDatasetException} for the
+	 * {@code bioformats2raw.layout} marker in the {@code ome} attribute, an
+	 * {@link UnsupportedOmeVersionException} for a version this backend cannot
+	 * read (zarr-java fails on versions it does not know). Called only after
+	 * {@link MultiscaleImage#open} failed, so datasets that open normally cost no
+	 * extra round-trip.
 	 */
-	private static void checkForBioformats2rawLayout( final StoreHandle handle, final URI uri )
+	private void checkGroupAttributes( final StoreHandle handle, final URI uri, final ReadOptions options )
 	{
+		final Attributes attrs;
 		try
 		{
-			final Attributes attrs = Group.open( handle ).metadata().attributes();
-			final Object ome = attrs.get( "ome" );
-			if ( ome instanceof Map && ( ( Map< ?, ? > ) ome ).containsKey( "bioformats2raw.layout" ) )
-				throw new MultiImageDatasetException( uri.toString() );
-		}
-		catch ( MultiImageDatasetException e )
-		{
-			throw e;
+			attrs = Group.open( handle ).metadata().attributes();
 		}
 		catch ( Exception e )
 		{
 			logger.debug( "Could not read group attributes from {}: {}", uri, e.getMessage() );
+			return;
 		}
+		final Object ome = attrs.get( "ome" );
+		if ( ome instanceof Map && ( ( Map< ?, ? > ) ome ).containsKey( "bioformats2raw.layout" ) )
+			throw new MultiImageDatasetException( uri.toString() );
+		checkOmeVersion( omeVersion( attrs ), uri, options );
+	}
+
+	/**
+	 * The OME-Zarr version the dataset declares: {@code ome.version} for v0.5
+	 * and later, {@code multiscales[0].version} for v0.4 and earlier, or
+	 * {@code null} if neither is set.
+	 */
+	private static String omeVersion( final Map< String, Object > attrs )
+	{
+		final Object ome = attrs.get( "ome" );
+		final Object multiscales = attrs.get( "multiscales" );
+		final Object holder;
+		if ( ome instanceof Map )
+			holder = ome;
+		else if ( multiscales instanceof List && !( ( List< ? > ) multiscales ).isEmpty() )
+			holder = ( ( List< ? > ) multiscales ).get( 0 );
+		else
+			return null;
+		final Object version = holder instanceof Map ? ( ( Map< ?, ? > ) holder ).get( "version" ) : null;
+		return version == null ? null : version.toString();
 	}
 
 	/** Fallback dataset name when the multiscales entry has none. */
@@ -427,7 +475,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		return slash >= 0 ? trimmed.substring( slash + 1 ) : trimmed;
 	}
 
-	private static MultiscalesEntry readMultiscalesEntry( final MultiscaleImage multiscaleImage, final URI inputUri )
+	private MultiscalesEntry readMultiscalesEntry( final MultiscaleImage multiscaleImage, final URI inputUri,
+			final ReadOptions options )
 	{
 		try
 		{
@@ -441,7 +490,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			// missing-metadata error rather than letting them bubble up unhandled.
 			final StoreHandle handle = multiscaleImage.getStoreHandle();
 			if ( handle != null )
-				checkForBioformats2rawLayout( handle, inputUri );
+				checkGroupAttributes( handle, inputUri, options );
 			throw new NotAMultiscaleImageException( "No multiscale metadata at: " + inputUri, e );
 		}
 	}
@@ -460,8 +509,12 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final MultiscalesEntry entry;
 		try
 		{
-			parent = openMultiscaleImage( parentUri );
+			parent = openMultiscaleImage( parentUri, options );
 			entry = parent.getMultiscaleNode( 0 );
+		}
+		catch ( UnsupportedOmeVersionException e )
+		{
+			throw e;
 		}
 		catch ( ZarrException | RuntimeException e )
 		{
