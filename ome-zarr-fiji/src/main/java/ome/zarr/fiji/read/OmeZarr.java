@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import com.google.gson.JsonSyntaxException;
 
@@ -51,6 +52,7 @@ import ij.IJ;
 import ij.gui.YesNoCancelDialog;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.metadata.AxisCalibration;
 import ome.zarr.imglib2.s3.exceptions.AwsProfileNotFoundException;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
@@ -66,6 +68,7 @@ import ome.zarr.imglib2.exceptions.ReaderLibraryUnavailableException;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
+import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
 
 /**
@@ -98,6 +101,12 @@ public class OmeZarr
 	private final Context context;
 
 	private final PyramidBackend backend;
+
+	private ReadOptions readOptions = ReadOptions.DEFAULT;
+
+	private boolean readAnywayOffered;
+
+	private UnaryOperator< String > backendSuggestion;
 
 	private Integer preferredMaxWidth;
 
@@ -158,6 +167,9 @@ public class OmeZarr
 				other.openAnywayConfirmation );
 		cachedContents = null;
 		sharedQueue = other.sharedQueue;
+		readOptions = other.readOptions;
+		readAnywayOffered = other.readAnywayOffered;
+		backendSuggestion = other.backendSuggestion;
 	}
 
 	/**
@@ -207,6 +219,39 @@ public class OmeZarr
 	}
 
 	/**
+	 * A copy of this that, when the dataset declares an OME-Zarr version the backend
+	 * does not support, asks the user whether to read that dataset anyway, and if so reads it
+	 * {@link ReadOptions#withoutOmeVersionCheck() without the check}. Without this, the
+	 * unsupported version is reported as an error.
+	 *
+	 * @param readAnywayOffered {@code false} for unattended callers, which must not wait for a dialog
+	 * @return the copy
+	 */
+	public OmeZarr withReadAnywayOffered( final boolean readAnywayOffered )
+	{
+		final OmeZarr copy = new OmeZarr( this );
+		copy.readAnywayOffered = readAnywayOffered;
+		return copy;
+	}
+
+	/**
+	 * A copy of this that, when the dataset declares an OME-Zarr version the backend
+	 * does not support, recommends switching to the backend, which {@code backendSuggestion}
+	 * names.
+	 *
+	 * @param backendSuggestion maps the declared version to the display name of
+	 *   another installed backend that supports it, or to {@code null} if there is
+	 *   none. {@code null} never recommends switching.
+	 * @return the copy
+	 */
+	public OmeZarr withBackendSuggestion( final UnaryOperator< String > backendSuggestion )
+	{
+		final OmeZarr copy = new OmeZarr( this );
+		copy.backendSuggestion = backendSuggestion;
+		return copy;
+	}
+
+	/**
 	 * @return the OME-Zarr location this was configured for
 	 */
 	public URI uri()
@@ -249,7 +294,7 @@ public class OmeZarr
 	{
 		if ( cachedContents == null )
 		{
-			final PyramidContents< ? > contents = backend.read( inputUri );
+			final PyramidContents< ? > contents = backend.read( inputUri, readOptions );
 			cachedContents = contents;
 			logDimensions( contents );
 		}
@@ -602,6 +647,10 @@ public class OmeZarr
 		{
 			showSingleArrayAxesUnknown( e );
 		}
+		catch ( UnsupportedOmeVersionException e )
+		{
+			return readAnywayOrReport( e, imageOpener );
+		}
 		catch ( NotAMultiscaleImageException e )
 		{
 			showNotAMultiscaleError( e );
@@ -649,6 +698,54 @@ public class OmeZarr
 				+ "The array declares no axis names of its own and no parent multiscales metadata listing it could be read."
 				+ "\n\r\nConsider opening one level higher in the hierarchy instead." );
 		logger.info( "Cannot determine axes of single resolution level at {}: {}", inputUri, e.getMessage() );
+	}
+
+	/**
+	 * Runs {@code imageOpener} again without the OME-Zarr version check if
+	 * {@link #withReadAnywayOffered offered} and the user agrees, and reports the
+	 * unsupported version otherwise.
+	 *
+	 * @return what {@code imageOpener} returned, or {@code null} if it did not run again
+	 */
+	private < T > T readAnywayOrReport( final UnsupportedOmeVersionException e, final Supplier< T > imageOpener )
+	{
+		if ( !readAnywayOffered )
+		{
+			showUnsupportedOmeVersion( e );
+			return null;
+		}
+		final boolean readAnyway = readAnywayConfirmed( e );
+		if ( !readAnyway )
+			return null;
+		readOptions = readOptions.withoutOmeVersionCheck();
+		return openPyramidImage( imageOpener );
+	}
+
+	private boolean readAnywayConfirmed( final UnsupportedOmeVersionException e )
+	{
+		final boolean readAnyway = openAnywayConfirmation.test( unsupportedOmeVersionMessage( e )
+				+ "Do you want to try reading the dataset anyway? It may be read wrongly." );
+		logger.info( "{} declares OME-Zarr version {}, which the {} backend does not support. Reading it anyway: {}.",
+				inputUri, e.getVersion(), e.getBackendName(), readAnyway );
+		return readAnyway;
+	}
+
+	private String unsupportedOmeVersionMessage( final UnsupportedOmeVersionException e )
+	{
+		final String suggested = backendSuggestion == null ? null : backendSuggestion.apply( e.getVersion() );
+		return "This dataset is OME-Zarr " + e.getVersion() + ".\n\r\n"
+				+ "Location: " + inputUri + "\n\r\n"
+				+ "The " + e.getBackendName() + " reader backend only supports "
+				+ String.join( ", ", e.getSupportedVersions() ) + ".\n\r\n"
+				+ ( suggested == null ? "" : "The " + suggested + " reader backend supports it. Switch to it under "
+						+ "Plugins > OME-Zarr > Settings > Opening Behavior Settings.\n\r\n" );
+	}
+
+	private void showUnsupportedOmeVersion( final UnsupportedOmeVersionException e )
+	{
+		errorHandler.accept( unsupportedOmeVersionMessage( e ) + "It was not opened." );
+		logger.info( "Cannot open {} with the {} backend: OME-Zarr version {} is unsupported",
+				inputUri, e.getBackendName(), e.getVersion() );
 	}
 
 	private void showNotAMultiscaleError( final NotAMultiscaleImageException e )
