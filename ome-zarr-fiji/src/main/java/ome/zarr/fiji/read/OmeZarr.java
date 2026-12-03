@@ -35,6 +35,9 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -43,6 +46,7 @@ import com.google.gson.JsonSyntaxException;
 
 import bdv.cache.SharedQueue;
 import bdv.util.BdvHandle;
+import bdv.viewer.SourceAndConverter;
 import ij.IJ;
 import ij.gui.YesNoCancelDialog;
 import ome.zarr.imglib2.PyramidBackend;
@@ -59,6 +63,7 @@ import ome.zarr.fiji.plugins.PyramidalService;
 import ome.zarr.fiji.read.exceptions.NonExistingResolutionLevelException;
 import ome.zarr.fiji.util.BdvUtils;
 import ome.zarr.imglib2.exceptions.ReaderLibraryUnavailableException;
+import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
@@ -399,9 +404,22 @@ public class OmeZarr
 	/**
 	 * Shows {@code resolutionLevel} of {@code contents} as a new ImageJ dataset,
 	 * and makes it the active pyramidal of the {@link PyramidalService}.
+	 * <p>
+	 * Each label image of {@code contents} opens first, in a window of its own, at
+	 * its level matching the width of {@code resolutionLevel}, so that the image
+	 * window ends up in front. Its name is prefixed with the image's, e.g.
+	 * {@code raw/labels}, since the window does not show which image it belongs to.
 	 */
 	private PyramidalDataset showAsDataset( final PyramidContents< ? > contents, final int resolutionLevel )
 	{
+		final int width = ( int ) contents.sizeAlongAxis( AxisCalibration.X, resolutionLevel );
+		for ( final PyramidContents< ? > labels : readLabelImages( contents ) )
+		{
+			final String title = contents.name() + "/" + labels.name();
+			final PyramidalDataset labelDataset = new PyramidalDataset( context, labels.withName( title ), matchingLabelLevel( labels, width ) );
+			FirstPlanePrefetcher.run( labelDataset );
+			context.getService( UIService.class ).show( labelDataset );
+		}
 		final PyramidalDataset dataset = new PyramidalDataset( context, contents, resolutionLevel );
 		FirstPlanePrefetcher.run( dataset );
 		context.getService( UIService.class ).show( dataset );
@@ -409,6 +427,17 @@ public class OmeZarr
 		context.getService( PyramidalService.class ).setActivePyramidal( dataset );
 		logger.info( "Opened dataset at resolution level {} in ImageJ: {}", resolutionLevel, inputUri );
 		return dataset;
+	}
+
+	/**
+	 * The finest level of {@code labels} no wider than {@code width}, else the coarsest.
+	 * Matched by width rather than index, since a label pyramid may have fewer levels
+	 * or start at a coarser resolution than its image.
+	 */
+	private static int matchingLabelLevel( final PyramidContents< ? > labels, final int width )
+	{
+		final int level = labels.suggestResolutionLevel( width );
+		return level == PyramidContents.NO_MATCHING_LEVEL ? labels.smallestResolutionLevel() : level;
 	}
 
 	/**
@@ -479,10 +508,70 @@ public class OmeZarr
 						return null;
 					final PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, pyramidContents, sharedQueue );
 					final BdvHandle result = BdvUtils.show( pyramidal, bdvHandle );
+					addLabelImagesToBdv( pyramidal, result );
 					context.getService( ActiveViewerService.class ).setActiveViewer( result.getViewerPanel() );
 					logger.info( "{} pyramidal in BigDataViewer: {}", bdvHandle == null ? "Opened" : "Added", inputUri );
 					return result;
 				} );
+	}
+
+	/**
+	 * Adds the label images of {@code image} to {@code bdvHandle}, one inactive source
+	 * each, loaded through the image's queue.
+	 * <p>
+	 * {@link #showInBdv} calls this itself. It still exists for viewers that show the image in a
+	 * BigDataViewer of their own.
+	 *
+	 * @param image the image read from this {@code OmeZarr}, shown in {@code bdvHandle}
+	 * @param bdvHandle the BigDataViewer showing {@code image}
+	 */
+	public void addLabelImagesToBdv( final PyramidalBdv< ? > image, final BdvHandle bdvHandle )
+	{
+		for ( final PyramidContents< ? > labelContents : readLabelImages( image.getPyramidContents() ) )
+		{
+			final PyramidalBdv< ? > labels = image.onSameQueue( labelContents );
+			BdvUtils.show( labels, bdvHandle );
+			for ( final SourceAndConverter< ? > source : labels.asSources() )
+				bdvHandle.getViewerPanel().state().setSourceActive( source, false );
+		}
+	}
+
+	/**
+	 * The label images of {@code image} that could be read, named as in its
+	 * {@code labels} list. A label image that cannot be read is logged and left out,
+	 * since it must not keep the image from being shown.
+	 */
+	private List< PyramidContents< ? > > readLabelImages( final PyramidContents< ? > image )
+	{
+		final List< PyramidContents< ? > > labelImages = new ArrayList<>();
+		for ( final String name : image.labelImageNames() )
+		{
+			final URI labelUri = labelImageUri( name );
+			try
+			{
+				labelImages.add( backend.read( labelUri ).withName( name ) );
+				logger.info( "Read label image: {}", labelUri );
+			}
+			catch ( RuntimeException e )
+			{
+				logger.warn( "Could not read the label image {}: {}", labelUri, e.getMessage() );
+			}
+		}
+		return labelImages;
+	}
+
+	private URI labelImageUri( final String name )
+	{
+		try
+		{
+			// encodes characters a URI path cannot hold, e.g. spaces
+			final String encodedName = new URI( null, null, name, null ).getRawPath();
+			return URI.create( ZarrUtils.stripTrailingSlash( inputUri ) + "/labels/" + encodedName );
+		}
+		catch ( URISyntaxException e )
+		{
+			throw new IllegalArgumentException( "Not a valid label image name: " + name, e );
+		}
 	}
 
 	/**

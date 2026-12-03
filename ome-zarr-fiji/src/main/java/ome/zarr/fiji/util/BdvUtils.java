@@ -71,7 +71,8 @@ public class BdvUtils
 	/**
 	 * Displays the given pyramidal in a new BigDataViewer (BDV) window, or adds it to the open one of
 	 * {@code bdvHandle}, applies its OMERO channel properties and registers the viewer via
-	 * {@link PyramidalBdv#registerViewer}. {@link #bdvHandleOf} finds its handle.<br>
+	 * {@link PyramidalBdv#registerViewer}. {@link #bdvHandleOf} finds the handle of a new window,
+	 * but not of a BigDataViewer that is part of another tool, when adding to it.<br>
 	 * Registers the pyramidal's {@link PyramidalBdv#getCacheControl() queue} with the window, so that
 	 * BDV drops the requests of a view the user has panned away from.<br>
 	 * Only a new window is moved to the timepoint the OMERO metadata names. When adding, the
@@ -88,11 +89,13 @@ public class BdvUtils
 				? BdvOptions.options().frameTitle( pyramidalBdv.getName() )
 				: BdvOptions.options().addTo( bdvHandle );
 		final BdvHandle shownIn = BdvFunctions.show( pyramidalBdv.asSources(), pyramidContents.numTimepoints(), options ).getBdvHandle();
-		shownIn.getViewerPanel().putClientProperty( BDV_HANDLE_KEY, shownIn );
 		shownIn.getCacheControls().addCacheControl( pyramidalBdv.getCacheControl() );
 
 		if ( bdvHandle == null )
+		{
+			shownIn.getViewerPanel().putClientProperty( BDV_HANDLE_KEY, shownIn );
 			BdvOmeroDisplay.setTimepoint( pyramidContents.omero(), shownIn.getViewerPanel().state() );
+		}
 		BdvOmeroDisplay.apply( pyramidContents.omeroChannels(), pyramidalBdv.asSources(), shownIn.getConverterSetups(), shownIn.getViewerPanel().state() );
 
 		pyramidalBdv.registerViewer( shownIn.getViewerPanel() );
