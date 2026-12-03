@@ -148,19 +148,26 @@ final class MultiscaleTransformV06
 	/**
 	 * Picks the x/y/z rows and columns out of an (n+1)×(n+1) homogeneous matrix
 	 * in zarr axis order. A missing spatial axis keeps the identity.
+	 * <p>
+	 * The matrix is set in one go: {@code AffineTransform3D.set( value, row, col )}
+	 * inverts after every element, which throws for the singular intermediate
+	 * states of e.g. a 90° rotation.
 	 */
 	private static AffineTransform3D toAffine3D( final double[][] m, final int[] in, final int[] out )
 	{
 		final int n = m.length - 1;
-		final AffineTransform3D t = new AffineTransform3D();
+		final double[] rowPacked = new AffineTransform3D().getRowPackedCopy();
 		for ( int r = 0; r < 3; r++ )
 		{
 			if ( out[ r ] < 0 )
 				continue;
 			for ( int c = 0; c < 3; c++ )
-				t.set( in[ c ] < 0 ? ( r == c ? 1 : 0 ) : m[ out[ r ] ][ in[ c ] ], r, c );
-			t.set( m[ out[ r ] ][ n ], r, 3 );
+				if ( in[ c ] >= 0 )
+					rowPacked[ 4 * r + c ] = m[ out[ r ] ][ in[ c ] ];
+			rowPacked[ 4 * r + 3 ] = m[ out[ r ] ][ n ];
 		}
+		final AffineTransform3D t = new AffineTransform3D();
+		t.set( rowPacked );
 		return t;
 	}
 
