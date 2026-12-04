@@ -290,42 +290,6 @@
 						<breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
 						<ignoreMissingClasses>true</ignoreMissingClasses>
 						<ignoreMissingOldVersion>true</ignoreMissingOldVersion>
-						<!-- Deliberate 0.11 removals of API deprecated in 0.10.x. Drop these once 0.11 is released. -->
-						<excludes>
-							<exclude>ome.zarr.imglib2.ZarrUtils</exclude>
-							<exclude>ome.zarr.imglib2.util.ZarrUtils#ZarrUtils()</exclude>
-							<exclude>ome.zarr.imglib2.PyramidContents#omero</exclude>
-							<exclude>ome.zarr.imglib2.metadata.Omero$Channel#window</exclude>
-							<exclude>ome.zarr.imglib2.metadata.Omero$Channel$Window#start</exclude>
-							<exclude>ome.zarr.imglib2.metadata.Omero$Channel$Window#end</exclude>
-							<exclude>ome.zarr.imglib2.metadata.Omero$Channel$Window#min</exclude>
-							<exclude>ome.zarr.imglib2.metadata.Omero$Channel$Window#max</exclude>
-							<exclude>ome.zarr.fiji.read.OmeZarr#OmeZarr(java.net.URI,org.scijava.Context,ome.zarr.imglib2.PyramidBackend,java.lang.Integer)</exclude>
-							<exclude>ome.zarr.fiji.util.BdvUtils#registerViewer(ome.zarr.fiji.bdv.PyramidalBdv,bdv.viewer.AbstractViewerPanel,ome.zarr.fiji.plugins.PyramidalService)</exclude>
-							<exclude>ome.zarr.fiji.util.BdvUtils#registerBdvWindow(ome.zarr.fiji.PyramidalBdv,java.awt.Window,ome.zarr.fiji.plugins.PyramidalService)</exclude>
-							<exclude>ome.zarr.fiji.util.BdvUtils#registerBdvWindow(ome.zarr.fiji.bdv.PyramidalBdv,java.awt.Window,ome.zarr.fiji.plugins.PyramidalService)</exclude>
-							<exclude>ome.zarr.fiji.util.BdvUtils#setChannelProperties(java.util.List,java.util.List,bdv.viewer.ConverterSetups,bdv.viewer.ViewerState)</exclude>
-							<exclude>ome.zarr.fiji.util.BdvUtils#omeroChannels(ome.zarr.imglib2.metadata.Omero,int)</exclude>
-							<exclude>ome.zarr.fiji.util.BdvUtils#setTimepoint(ome.zarr.imglib2.metadata.Omero,bdv.viewer.ViewerState)</exclude>
-							<exclude>ome.zarr.fiji.PyramidalDataset</exclude>
-							<!-- Deliberate 0.11 break: the AbstractPyramidBackend hooks take ReadOptions. -->
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#readMultiscale(java.net.URI)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#readMultiscale(java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#readSingleArray(java.net.URI)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#tryReadLevelFromParent(java.net.URI,java.net.URI)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#tryReadLevelFromParent(java.net.URI,java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#tryReadArrayNodeOnly(java.net.URI)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#tryReadArrayNodeOnly(java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
-							<exclude>ome.zarr.n5.N5PyramidBackend#readMultiscale(java.net.URI)</exclude>
-							<exclude>ome.zarr.n5.N5PyramidBackend#tryReadLevelFromParent(java.net.URI,java.net.URI)</exclude>
-							<exclude>ome.zarr.n5.N5PyramidBackend#tryReadArrayNodeOnly(java.net.URI)</exclude>
-							<exclude>ome.zarr.zarrjava.ZarrJavaPyramidBackend#readMultiscale(java.net.URI)</exclude>
-							<exclude>ome.zarr.zarrjava.ZarrJavaPyramidBackend#tryReadLevelFromParent(java.net.URI,java.net.URI)</exclude>
-							<exclude>ome.zarr.zarrjava.ZarrJavaPyramidBackend#tryReadArrayNodeOnly(java.net.URI)</exclude>
-							<exclude>ome.zarr.fiji.read.OmeZarr#showInImageJ()</exclude>
-							<exclude>ome.zarr.fiji.read.OmeZarr#showInImageJ(int)</exclude>
-							<exclude>ome.zarr.fiji.read.OmeZarr#readPyramidalDataset()</exclude>
-						</excludes>
 					</parameter>
 				</configuration>
 			</plugin>
