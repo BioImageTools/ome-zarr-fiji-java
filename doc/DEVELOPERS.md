@@ -101,8 +101,9 @@ live in memory only — they may be lost when the cache frees memory.
 
 |                        |                                                                                                                                        |
 |------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| **Pixel data**         | `asImg(int)` (one per resolution level) · `type()` · `name()`                                                                          |
-| **Visualisation data** | `transform(int)` · `axes(int)` · `omero()` · `hasPlaceholderCalibration()`                                                             |
+| **Pixel data**         | `asImg(int)` (one per resolution level) · `type()` · `name()` · `withName(String)`                                                     |
+| **Visualisation data** | `transform(int)` · `axes(int)` · `omero()` · `omeroChannels()` · `hasPlaceholderCalibration()`                                         |
+| **Label images**       | `labelImageNames()` (names in the `labels` group) · `labelMetadata()` (`image-label`, set on a label image)                            |
 | **Levels**             | `asImg()` (= level 0) · `asLargestImg()` · `asSmallestImg()` · `asImg(int)` · `numResolutionLevels()` · `smallestResolutionLevel()`    |
 | **Level selection**    | `suggestResolutionLevel(Integer preferredMaxWidth)`                                                                                    |
 | **Shape by axis name** | `hasAxis("z")` · `axisIndex("c")` · `sizeAlongAxis("t")` · `numDimensions()` · `numChannels()` · `numTimepoints()` · `channelLabels()` |
@@ -162,6 +163,10 @@ graph TD
 with `withPreferredMaxWidth` and `withErrorHandler` (pass a non-interactive sink for headless use). Each returns a copy,
 so set them before reading: the copy does not share the original's cached contents.
 
+BigDataViewer loads the chunks through a queue. By default, each image gets one of its own, shut down with its last
+window. To share fetcher threads and priorities with your other images, hand in your own `SharedQueue` with
+`withSharedQueue`, or as the third argument of the `PyramidalBdv` constructor. You keep ownership of it.
+
 ```java
 Context context = new Context();   // in a plugin, get it injected instead
 URI uri = URI.create( "https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0033A/BR00109990_C2.zarr/0" );
@@ -175,10 +180,12 @@ BdvHandle bdv = omeZarr.showInBdv();
 PyramidalDataset ds = omeZarr.readPyramidalDataset();
 PyramidContents< ? > contents = omeZarr.readContents();   // read once, then cached
 
-// or build the BDV sources yourself
-PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, omeZarr.readContents() );
+// or build the BDV sources yourself, optionally loading through your own queue (null: one of its own)
+PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, omeZarr.readContents(), sharedQueue );
 List< ? extends SourceAndConverter< ? > > sources = pyramidal.asSources();
-// in a viewer of your own: track its window as the active OME-Zarr, and apply the OMERO display settings
+// in a viewer of your own: register the queue's cache control, so that panning drops stale requests,
+// track its window as the active OME-Zarr, and apply the OMERO display settings
+cacheControls.addCacheControl( pyramidal.getCacheControl() );
 pyramidal.registerViewer( viewerPanel );
 BdvOmeroDisplay.apply( pyramidal.getPyramidContents().omeroChannels(), sources,
 		converterSetups, viewerPanel.state() );

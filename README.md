@@ -270,7 +270,7 @@ Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
 | Single-scale images (one level of a pyramid, or a bare array)        | ✓ see [below](#multi-resolution-vs-single-resolution)                               |
 | Zipped OME-Zarr archives (`.ozx`)                                    | ✓ zarr-java backend only                                                            |
 | `multiscales` metadata: resolution levels, axis scales, units        | ✓                                                                                   |
-| `omero` metadata: channel names, colors, contrast limits, time point | ✓ BigDataViewer only, see [below](#read-channel-information-from-ome-zarr-metadata) |
+| `omero` metadata: channel names, colors, contrast limits, time point | ✓ see [below](#read-channel-information-from-ome-zarr-metadata)                     |
 | Labels                                                               | ✓ see [below](#label-images)                                                        |
 | High-content screening (HCS): plates and wells                       | ✗                                                                                   |
 | bioformats2raw layout (several images in one Zarr)                   | ✗                                                                                   |
@@ -278,10 +278,10 @@ Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
 
 ### Read channel information from OME-Zarr metadata
 
-* The channel names, colors, and contrast limits and their active/inactive state are automatically extracted from the
-  OME-Zarr metadata, if available. The time point is also automatically set to the time point specified in the metadata,
-  if available.
-* Works only when a multi-resolution OME-Zarr is drag & dropped / copy & pasted and opened in BigDataViewer.
+* **BigDataViewer**: the channel names, colors, contrast limits and their active/inactive state are taken from the
+  OME-Zarr metadata, if available. The time point is also set to the one specified in the metadata, if available.
+* **ImageJ**: each channel's color becomes its lookup table and its contrast limits its display range, so no
+  auto-contrast runs. Channel names, active state and time point are not applied in ImageJ.
 
 ![bdv_channel_information.png](doc/readme/bdv_channel_information.png)
 
@@ -387,7 +387,7 @@ On top of those five, a number of third-party `.jar` files are needed. Which one
     * **Fiji-Stable** ships older versions that have to be updated to the ones listed below. Be aware that other Fiji
       plugins depend on N5 as well, e.g. BigStitcher. Thus, updating the N5 jars in a Fiji-Stable installation may
       break them. If you can, use Fiji-Latest, or keep a separate Fiji installation for OME-Zarr work.
-* **zarr-java backend** (the default) needs `zarr-java` 0.5.0 and two of its dependencies (the Blosc codec and a
+* **zarr-java backend** (the default) needs `zarr-java` 0.6.0 and two of its dependencies (the Blosc codec and a
   Jackson module), none of which Fiji ships.
 
 #### N5 backend
@@ -407,7 +407,7 @@ On top of those five, a number of third-party `.jar` files are needed. Which one
 
 #### zarr-java backend
 
-* [zarr-java-0.5.0](https://repo1.maven.org/maven2/dev/zarr/zarr-java/0.5.0/zarr-java-0.5.0.jar)
+* [zarr-java-0.6.0](https://repo1.maven.org/maven2/dev/zarr/zarr-java/0.6.0/zarr-java-0.6.0.jar)
 * [blosc-java-0.3-1.21.6](https://repo1.maven.org/maven2/com/scalableminds/blosc-java/0.3-1.21.6/blosc-java-0.3-1.21.6.jar) —
   dependency of `zarr-java` (Blosc codec)
 * [jackson-datatype-jdk8-2.21.7](https://repo1.maven.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/2.21.7/jackson-datatype-jdk8-2.21.7.jar) —
