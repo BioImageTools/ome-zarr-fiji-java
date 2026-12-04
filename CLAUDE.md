@@ -296,11 +296,11 @@ nothing, it *picks* one. The persisted setting is therefore a `String` that is e
 `OmeZarrOpenerService.ASK`. Making the dialog an opener too, for one uniform list, would need a recursion guard – more
 machinery for no user-visible gain.
 
-**Who becomes the default** (issue #112): an explicit user choice always wins; the highest-`priority` opener only
-takes over when *nothing* is persisted. Installing a plugin must never silently override a decision the user already
-made. The shipped openers sit at `Priority.HIGH` and below, so a third party declares `Priority.VERY_HIGH` to be the
-out-of-the-box default. A persisted name whose opener is gone (plugin uninstalled) logs and falls back to the
-highest-priority one.
+**Who becomes the default** (issues #112, #191): an explicit user choice always wins. When *nothing* is persisted, the
+default is the selection dialog (`ASK`), unless the highest-`priority` opener sits above `Priority.HIGH`. Installing a
+plugin must never silently override a decision the user already made. The shipped openers sit at `Priority.HIGH` and
+below, so a third party declares `Priority.VERY_HIGH` to be the out-of-the-box default. A persisted name whose opener
+is gone (plugin uninstalled) logs and falls back to that same default.
 
 **Settings** are persisted across Fiji sessions via SciJava `PrefService`, read/written through `OmeZarrOpeningSettings`
 (opener name, preferred width, reader backend – the backend defaults to `OmeZarrBackend.ZARR_JAVA`) and surfaced via the
@@ -308,7 +308,7 @@ highest-priority one.
 The pref key stays `"ZarrOpenBehavior"`, but the four names the removed `ZarrOpenBehavior` enum wrote are **not**
 migrated: a migration map existed and was deliberately deleted, because adoption at 0.7 is small enough that carrying
 it is not worth the code. A 0.7-and-earlier preference therefore reads as an unknown opener name and lands in the
-"configured opener is not installed" fallback in `OmeZarrOpenActions.openWithSettings` – highest-priority opener, one
+"configured opener is not installed" fallback in `OmeZarrOpenActions.openWithSettings` – the default above, one
 `info` log, nothing thrown – and the next visit to `OpeningBehaviorSettings` overwrites it. `getOpenerName()` returns
 `null` for "never configured", which is what lets the priority rule above apply.
 

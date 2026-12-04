@@ -191,7 +191,9 @@ list to use its own `region`.
 
 What Fiji does with a dropped / pasted / linked OME-Zarr. The options shipped here are:
 
-* **ImageJ (matching resolution)** (initial default): opens the highest single-resolution level that is not wider
+* **Ask me every time** (initial default): shows the [selection dialog](#selection-dialog-ask-me-every-time), where you
+  pick one of the options below.
+* **ImageJ (matching resolution)**: opens the highest single-resolution level that is not wider
   than the [maximum width](#maximum-width). This avoids loading excessively large images.
 * **ImageJ (highest resolution)**: opens the highest-resolution level in ImageJ.
 * **BigDataViewer (new window)**: opens all resolution levels as a multi-resolution source in a new BigDataViewer
@@ -210,16 +212,16 @@ What Fiji does with a dropped / pasted / linked OME-Zarr. The options shipped he
   choose one or the full pyramid, and opens it in BigDataViewer.
 * **Script editor**: runs a [user script](#scriptlet-support) (e.g., a macro) on the dropped OME-Zarr, so you can
   define your own action.
-* **Ask me every time**: shows the [selection dialog](#selection-dialog-ask-me-every-time) instead.
 
 The list is not fixed: any Fiji plugin can [register its own opener](doc/DEVELOPERS.md#registering-your-own-opener),
 and it then appears here and in the dialog next to the built-in ones.
 
 #### Selection dialog (Ask me every time)
 
-<img src="doc/readme/dialog.png" width="136" alt="The opening-selection dialog with eight openers and the help button">
+<img src="doc/readme/dialog.png" width="164" alt="The opening-selection dialog with its question above eight openers and the help button">
 
-The dialog shows one icon button per registered opener, i.e., the options above, plus a help button.
+The dialog shows one icon button per registered opener, i.e., the options above, plus a help button. It stays open
+until you pick one, press Esc or close it.
 
 ### Maximum width
 

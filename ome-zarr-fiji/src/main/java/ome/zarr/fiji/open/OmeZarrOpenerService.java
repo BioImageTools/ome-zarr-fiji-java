@@ -32,6 +32,7 @@ import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.scijava.Priority;
 import org.scijava.plugin.AbstractPTService;
 import org.scijava.plugin.Plugin;
 import org.scijava.plugin.PluginInfo;
@@ -106,8 +107,9 @@ public class OmeZarrOpenerService extends AbstractPTService< OmeZarrOpener > imp
 	 * <p>
 	 * A name the user chose is returned unchanged, even when no opener answers to
 	 * it any more — the caller reports that, rather than this silently picking
-	 * something else. Only when nothing was ever persisted does the
-	 * highest-priority registered opener take over, which is how a freshly
+	 * something else. When nothing was ever persisted, the default is
+	 * {@link #ASK}, unless the highest-priority opener sits above
+	 * {@link Priority#HIGH}, the shipped openers' ceiling. That is how a freshly
 	 * installed opener can make itself the default without overruling anybody.
 	 *
 	 * @param persistedName the stored opener name, or {@code null} if the user
@@ -120,7 +122,9 @@ public class OmeZarrOpenerService extends AbstractPTService< OmeZarrOpener > imp
 		if ( persistedName != null && !persistedName.isEmpty() )
 			return persistedName;
 		final List< PluginInfo< OmeZarrOpener > > infos = getOpenerInfos();
-		return infos.isEmpty() ? null : nameOf( infos.get( 0 ) );
+		if ( infos.isEmpty() )
+			return null;
+		return infos.get( 0 ).getPriority() > Priority.HIGH ? nameOf( infos.get( 0 ) ) : ASK;
 	}
 
 	/**

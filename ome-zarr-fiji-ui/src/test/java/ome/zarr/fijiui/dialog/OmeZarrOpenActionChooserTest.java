@@ -79,7 +79,7 @@ class OmeZarrOpenActionChooserTest
 	void showDialogCreatesVisibleDialog() throws Exception
 	{
 		OmeZarrOpenActionChooser chooser = new OmeZarrOpenActionChooser( null, null );
-		SwingUtilities.invokeAndWait( chooser::showDialog );
+		showAndWait( chooser );
 
 		JDialog dialog = chooser.currentDialog;
 		assertNotNull( dialog, "showDialog should have created a JDialog" );
@@ -99,7 +99,7 @@ class OmeZarrOpenActionChooserTest
 			assertTrue( openerCount > 1, "The shipped openers should all be registered" );
 
 			final OmeZarrOpenActionChooser chooser = new OmeZarrOpenActionChooser( context, omeZarr );
-			SwingUtilities.invokeAndWait( chooser::showDialog );
+			showAndWait( chooser );
 			try
 			{
 				assertEquals( openerCount + 1, buttonsOf( chooser ).size(),
@@ -125,7 +125,7 @@ class OmeZarrOpenActionChooserTest
 
 			LatchOpener.opened = new CountDownLatch( 1 );
 			final OmeZarrOpenActionChooser chooser = new OmeZarrOpenActionChooser( context, omeZarrIn( context ) );
-			SwingUtilities.invokeAndWait( chooser::showDialog );
+			showAndWait( chooser );
 			final JDialog dialog = chooser.currentDialog;
 
 			SwingUtilities.invokeAndWait( () -> press( buttonsOf( chooser ).get( 0 ) ) );
@@ -162,6 +162,16 @@ class OmeZarrOpenActionChooserTest
 	{
 		return new OmeZarr( URI.create( "file:/tmp/not-read-by-this-test.ome.zarr" ), context, null )
 				.withErrorHandler( message -> {} );
+	}
+
+	/**
+	 * Shows the modal dialog and returns once it is showing: the empty task queues
+	 * behind the one that shows it, and runs inside the dialog's own event loop.
+	 */
+	private static void showAndWait( final OmeZarrOpenActionChooser chooser ) throws Exception
+	{
+		chooser.showDialog();
+		SwingUtilities.invokeAndWait( () -> {} );
 	}
 
 	/** The chooser's buttons, in the order they were added. */

@@ -111,21 +111,19 @@ public class OmeZarrOpenActions
 			new ImageJPreferredResolutionOpener().open( omeZarr );
 			return;
 		}
-		final String openerName = openerService.effectiveOpenerName( settings.getOpenerName() );
-		if ( OmeZarrOpenerService.ASK.equals( openerName ) )
-		{
-			new OmeZarrOpenActionChooser( context, omeZarr ).showDialog();
-			return;
-		}
-		if ( !openerService.open( openerName, omeZarr ) )
+		String openerName = openerService.effectiveOpenerName( settings.getOpenerName() );
+		if ( !OmeZarrOpenerService.ASK.equals( openerName ) && openerService.getOpenerInfo( openerName ) == null )
 		{
 			// The chosen opener came from a plugin that is no longer installed.
 			final String fallback = openerService.effectiveOpenerName( null );
 			logger.info( "The configured OME-Zarr opener '{}' is not installed, using '{}' instead.",
 					openerName, fallback );
-			if ( !openerService.open( fallback, omeZarr ) )
-				new ImageJPreferredResolutionOpener().open( omeZarr );
+			openerName = fallback;
 		}
+		if ( OmeZarrOpenerService.ASK.equals( openerName ) )
+			new OmeZarrOpenActionChooser( context, omeZarr ).showDialog();
+		else if ( !openerService.open( openerName, omeZarr ) )
+			new ImageJPreferredResolutionOpener().open( omeZarr );
 	}
 
 	/**
