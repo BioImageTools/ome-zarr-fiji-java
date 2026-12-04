@@ -55,6 +55,19 @@ class OmeZarrOpeningSettingsTest
 		assertNull( settings.getOpenerName(), "A fresh settings object should not name an opener" );
 	}
 
+	/**
+	 * Another backend is recommended only if it reads the declared version, and the
+	 * backend that refused it is never recommended to itself.
+	 */
+	@Test
+	void otherBackendIsRecommendedOnlyIfItReadsTheVersion()
+	{
+		assertEquals( "zarr-java", OmeZarrBackend.N5.otherSupporting( "0.4" ) );
+		assertEquals( "N5", OmeZarrBackend.ZARR_JAVA.otherSupporting( "0.3" ) );
+		assertNull( OmeZarrBackend.N5.otherSupporting( "0.3" ) );
+		assertNull( OmeZarrBackend.N5.otherSupporting( "0.7" ) );
+	}
+
 	@Test
 	void testGetOpenerName()
 	{

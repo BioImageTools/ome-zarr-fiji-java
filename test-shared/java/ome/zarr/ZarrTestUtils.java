@@ -28,6 +28,7 @@
  */
 package ome.zarr;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.io.IOException;
@@ -36,6 +37,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -76,6 +78,38 @@ public class ZarrTestUtils
 			}
 		}
 		return archive;
+	}
+
+	/**
+	 * Copies an OME-Zarr v0.5 example dataset to {@code target} and makes its
+	 * {@code zarr.json} declare {@code omeVersion} instead, the metadata left as it is.
+	 *
+	 * @param resource resource path of a v0.5 dataset folder
+	 * @param target the folder to copy to, e.g. one in a {@code @TempDir}
+	 * @param omeVersion the OME-Zarr version the copy declares
+	 * @return {@code target}, for chaining
+	 */
+	public static Path copyDatasetDeclaringOmeVersion( final String resource, final Path target, final String omeVersion )
+			throws URISyntaxException, IOException
+	{
+		final Path root = resourcePath( resource );
+		try (Stream< Path > files = Files.walk( root ))
+		{
+			for ( final Path file : ( Iterable< Path > ) files::iterator )
+			{
+				final Path copy = target.resolve( root.relativize( file ).toString() );
+				if ( Files.isDirectory( file ) )
+					Files.createDirectories( copy );
+				else
+					Files.copy( file, copy );
+			}
+		}
+		final Path zarrJson = target.resolve( "zarr.json" );
+		final String metadata = new String( Files.readAllBytes( zarrJson ), StandardCharsets.UTF_8 );
+		final String relabelled = metadata.replace( "\"version\": \"0.5\"", "\"version\": \"" + omeVersion + "\"" );
+		assertNotEquals( metadata, relabelled, "No \"version\": \"0.5\" in " + zarrJson );
+		Files.write( zarrJson, relabelled.getBytes( StandardCharsets.UTF_8 ) );
+		return target;
 	}
 
 	/**

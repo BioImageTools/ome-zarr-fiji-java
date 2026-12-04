@@ -104,6 +104,21 @@ public enum OmeZarrBackend
 	}
 
 	/**
+	 * Another installed backend that reads the given OME-Zarr version, to recommend
+	 * when this one does not.
+	 *
+	 * @param omeVersion the OME-Zarr version a dataset declares
+	 * @return the description of the first such backend, or {@code null} if there is none
+	 */
+	String otherSupporting( final String omeVersion )
+	{
+		for ( final OmeZarrBackend other : values() )
+			if ( other != effective() && other.isAvailable() && other.create().supportedOmeVersions().contains( omeVersion ) )
+				return other.getDescription();
+		return null;
+	}
+
+	/**
 	 * Creates a fresh backend for the backend library this constant represents,
 	 * reading {@code s3:} URIs with the AWS SDK default profile.
 	 *

@@ -59,8 +59,10 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -86,6 +88,7 @@ import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
+import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
 import ome.zarr.imglib2.metadata.AxisCalibration;
 import ome.zarr.imglib2.metadata.ImageLabel;
@@ -131,6 +134,12 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	/** Display name of this backend, used in user-facing messages. */
 	private static final String NAME = "N5";
 
+	/**
+	 * What n5-universe's {@code OmeNgffMetadataParser} reads.
+	 */
+	private static final Set< String > SUPPORTED_OME_VERSIONS =
+			Collections.unmodifiableSet( new HashSet<>( Arrays.asList( "0.3", "0.4", "0.5" ) ) );
+
 	public N5PyramidBackend()
 	{
 		super();
@@ -169,6 +178,12 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
+	public Set< String > supportedOmeVersions()
+	{
+		return SUPPORTED_OME_VERSIONS;
+	}
+
+	@Override
 	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri, final ReadOptions options )
 	{
 		final N5Reader reader;
@@ -177,6 +192,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		try
 		{
 			reader = openReader( inputUri );
+			checkOmeVersion( readOmeVersion( reader ), inputUri, options );
 			metadata = readMetadata( reader, treeNode, inputUri );
 		}
 		catch ( N5Exception e )
@@ -257,6 +273,17 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 				.build() );
 	}
 
+	/**
+	 * The OME-Zarr version the dataset declares: {@code ome.version} for v0.5
+	 * and later, {@code multiscales[0].version} for v0.4 and earlier, or
+	 * {@code null} if neither is set.
+	 */
+	private static String readOmeVersion( final N5Reader reader )
+	{
+		final String version = reader.getAttribute( "", "ome/version", String.class );
+		return version != null ? version : reader.getAttribute( "", "multiscales[0]/version", String.class );
+	}
+
 	private OmeNgffMetadata readMetadata( final N5Reader reader, final N5TreeNode node, final URI inputUri )
 	{
 		final OmeNgffMetadata metadata = readMetadataOrNull( reader, node );
@@ -300,12 +327,17 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		// the reader that backs the returned image is opened separately below and must stay open.
 		try (N5Reader readerForParent = openReader( parentUri ))
 		{
+			checkOmeVersion( readOmeVersion( readerForParent ), parentUri, options );
 			final N5TreeNode node = new N5TreeNode( "" );
 			parentMetadata = readMetadataOrNull( readerForParent, node );
 			if ( parentMetadata == null )
 				return null;
 			multiscale = buildMultiscale( parentMetadata, 0 );
 			omero = readOmeroMetadata( readerForParent, node );
+		}
+		catch ( UnsupportedOmeVersionException e )
+		{
+			throw e;
 		}
 		catch ( RuntimeException e )
 		{
@@ -450,7 +482,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
-	protected List< String > readLabelImageNames( final URI imageUri )
+	protected List< String > readLabelImageNames( final URI imageUri, final ReadOptions options )
 	{
 		try (N5Reader reader = openReader( imageUri ))
 		{

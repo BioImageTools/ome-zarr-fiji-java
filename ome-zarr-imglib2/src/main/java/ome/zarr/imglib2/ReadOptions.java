@@ -35,8 +35,31 @@ package ome.zarr.imglib2;
 public final class ReadOptions
 {
 	/** Read the way {@link PyramidBackend#read(java.net.URI)} does. */
-	public static final ReadOptions DEFAULT = new ReadOptions();
+	public static final ReadOptions DEFAULT = new ReadOptions( true );
 
-	private ReadOptions()
-	{}
+	private final boolean omeVersionChecked;
+
+	private ReadOptions( final boolean omeVersionChecked )
+	{
+		this.omeVersionChecked = omeVersionChecked;
+	}
+
+	/**
+	 * Without this, a backend refuses a dataset whose OME-Zarr version is not among
+	 * its {@link PyramidBackend#supportedOmeVersions()}.
+	 *
+	 * @return a copy that reads whatever OME-Zarr version a dataset declares
+	 */
+	public ReadOptions withoutOmeVersionCheck()
+	{
+		return new ReadOptions( false );
+	}
+
+	/**
+	 * @return whether an unsupported OME-Zarr version is refused, see {@link #withoutOmeVersionCheck()}
+	 */
+	public boolean isOmeVersionChecked()
+	{
+		return omeVersionChecked;
+	}
 }

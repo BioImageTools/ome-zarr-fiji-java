@@ -37,10 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
 
 import org.junit.jupiter.api.Test;
 import org.scijava.Context;
 
+import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
@@ -54,6 +57,20 @@ class N5PyramidBackendTest implements PyramidBackendTestBase
 	{
 		Path path = ZarrTestUtils.resourcePath( resource );
 		return new N5PyramidBackend().read( path.toUri() );
+	}
+
+	@Override
+	public PyramidBackend backend()
+	{
+		return new N5PyramidBackend();
+	}
+
+	@Test
+	void declaresItsNameAndSupportedOmeVersions()
+	{
+		final N5PyramidBackend backend = new N5PyramidBackend();
+		assertEquals( "N5", backend.getName() );
+		assertEquals( new HashSet<>( Arrays.asList( "0.3", "0.4", "0.5" ) ), backend.supportedOmeVersions() );
 	}
 
 	@Test
