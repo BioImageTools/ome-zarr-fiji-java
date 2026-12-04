@@ -162,7 +162,8 @@ final class MultiscaleTransformV06
 			if ( out[ r ] < 0 )
 				continue;
 			for ( int c = 0; c < 3; c++ )
-				rowPacked[ 4 * r + c ] = in[ c ] < 0 ? ( r == c ? 1 : 0 ) : m[ out[ r ] ][ in[ c ] ];
+				if ( in[ c ] >= 0 )
+					rowPacked[ 4 * r + c ] = m[ out[ r ] ][ in[ c ] ];
 			rowPacked[ 4 * r + 3 ] = m[ out[ r ] ][ n ];
 		}
 		final AffineTransform3D t = new AffineTransform3D();
@@ -181,45 +182,55 @@ final class MultiscaleTransformV06
 		if ( ct instanceof IdentityCoordinateTransformation )
 			return identity( n );
 		if ( ct instanceof ScaleCoordinateTransformation )
-		{
-			final List< Double > s = ( ( ScaleCoordinateTransformation ) ct ).scale;
-			if ( s == null || s.size() != n )
-				return null;
-			final double[][] m = identity( n );
-			for ( int i = 0; i < n; i++ )
-				m[ i ][ i ] = s.get( i );
-			return m;
-		}
+			return fromScale( ( ( ScaleCoordinateTransformation ) ct ).scale, n );
 		if ( ct instanceof TranslationCoordinateTransformation )
-		{
-			final List< Double > v = ( ( TranslationCoordinateTransformation ) ct ).translation;
-			if ( v == null || v.size() != n )
-				return null;
-			final double[][] m = identity( n );
-			for ( int i = 0; i < n; i++ )
-				m[ i ][ n ] = v.get( i );
-			return m;
-		}
+			return fromTranslation( ( ( TranslationCoordinateTransformation ) ct ).translation, n );
 		if ( ct instanceof RotationCoordinateTransformation )
 			return fromRows( ( ( RotationCoordinateTransformation ) ct ).rotation, n, n );
 		if ( ct instanceof AffineCoordinateTransformation )
 			return fromRows( ( ( AffineCoordinateTransformation ) ct ).affine, n, n + 1 );
 		if ( ct instanceof SequenceCoordinateTransformation )
-		{
-			final List< CoordinateTransformation > steps = ( ( SequenceCoordinateTransformation ) ct ).transformations;
-			if ( steps == null )
-				return null;
-			double[][] m = identity( n );
-			for ( final CoordinateTransformation step : steps )
-			{
-				final double[][] s = toHomogeneous( step, n );
-				if ( s == null )
-					return null;
-				m = multiply( s, m );
-			}
-			return m;
-		}
+			return fromSequence( ( ( SequenceCoordinateTransformation ) ct ).transformations, n );
 		return null;
+	}
+
+	@SuppressWarnings( "java:S1168" )
+	private static double[][] fromScale( final List< Double > scale, final int n )
+	{
+		if ( scale == null || scale.size() != n )
+			return null;
+		final double[][] m = identity( n );
+		for ( int i = 0; i < n; i++ )
+			m[ i ][ i ] = scale.get( i );
+		return m;
+	}
+
+	@SuppressWarnings( "java:S1168" )
+	private static double[][] fromTranslation( final List< Double > translation, final int n )
+	{
+		if ( translation == null || translation.size() != n )
+			return null;
+		final double[][] m = identity( n );
+		for ( int i = 0; i < n; i++ )
+			m[ i ][ n ] = translation.get( i );
+		return m;
+	}
+
+	/** The steps applied in order, i.e. the last one leftmost in the product. */
+	@SuppressWarnings( "java:S1168" )
+	private static double[][] fromSequence( final List< CoordinateTransformation > steps, final int n )
+	{
+		if ( steps == null )
+			return null;
+		double[][] m = identity( n );
+		for ( final CoordinateTransformation step : steps )
+		{
+			final double[][] s = toHomogeneous( step, n );
+			if ( s == null )
+				return null;
+			m = multiply( s, m );
+		}
+		return m;
 	}
 
 	@SuppressWarnings( "java:S1168" )

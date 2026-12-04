@@ -183,7 +183,9 @@ class TransformationRenderingTest
 
 		@Override
 		public void setRenderResult( final BufferedImageRenderResult result )
-		{}
+		{
+			// the test reads the reusable render result, so nothing to hand over
+		}
 
 		@Override
 		public int getWidth()
