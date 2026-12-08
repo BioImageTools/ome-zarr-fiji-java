@@ -102,15 +102,20 @@ final class MultiscaleTransformV06
 				continue;
 			final CoordinateSystem output = findCoordinateSystem( entry.coordinateSystems, ct.getOutput() );
 			final List< Axis > outputAxes = output != null && output.axes != null ? output.axes : intrinsic.axes;
-			final double[][] m = toHomogeneous( ct, intrinsic.axes.size() );
-			if ( m == null || outputAxes.size() != intrinsic.axes.size() )
+			try
 			{
-				logger.warn( "Ignoring multiscales coordinate transformation of type '{}' at {}: "
-						+ "only identity, scale, translation, rotation, affine and sequences of these are supported",
-						ct.getType(), location );
+				if ( outputAxes.size() != intrinsic.axes.size() )
+					throw new IllegalArgumentException( "output has " + outputAxes.size() + " axes, expected "
+							+ intrinsic.axes.size() );
+				final double[][] m = toHomogeneous( ct, intrinsic.axes.size() );
+				return toAffine3D( m, spatialIndices( intrinsic.axes ), spatialIndices( outputAxes ) );
+			}
+			catch ( IllegalArgumentException e )
+			{
+				logger.warn( "Ignoring multiscales coordinate transformation of type '{}' at {}: {}",
+						ct.getType(), location, e.getMessage() );
 				return null;
 			}
-			return toAffine3D( m, spatialIndices( intrinsic.axes ), spatialIndices( outputAxes ) );
 		}
 		return null;
 	}
@@ -172,11 +177,11 @@ final class MultiscaleTransformV06
 	}
 
 	/**
-	 * {@code ct} as an (n+1)×(n+1) homogeneous matrix in zarr axis order, or
-	 * {@code null} if it is not linear, stores its parameters in an array, or has
-	 * the wrong dimensionality.
+	 * {@code ct} as an (n+1)×(n+1) homogeneous matrix in zarr axis order.
+	 *
+	 * @throws IllegalArgumentException if {@code ct} is not linear, stores its
+	 *         parameters in an array, or has the wrong dimensionality
 	 */
-	@SuppressWarnings( "java:S1168" )
 	private static double[][] toHomogeneous( final CoordinateTransformation ct, final int n )
 	{
 		if ( ct instanceof IdentityCoordinateTransformation )
@@ -191,25 +196,22 @@ final class MultiscaleTransformV06
 			return fromRows( ( ( AffineCoordinateTransformation ) ct ).affine, n, n + 1 );
 		if ( ct instanceof SequenceCoordinateTransformation )
 			return fromSequence( ( ( SequenceCoordinateTransformation ) ct ).transformations, n );
-		return null;
+		throw new IllegalArgumentException( "only identity, scale, translation, rotation, affine and sequences of these "
+				+ "are supported" );
 	}
 
-	@SuppressWarnings( "java:S1168" )
 	private static double[][] fromScale( final List< Double > scale, final int n )
 	{
-		if ( scale == null || scale.size() != n )
-			return null;
+		checkSize( "scale", scale, n );
 		final double[][] m = identity( n );
 		for ( int i = 0; i < n; i++ )
 			m[ i ][ i ] = scale.get( i );
 		return m;
 	}
 
-	@SuppressWarnings( "java:S1168" )
 	private static double[][] fromTranslation( final List< Double > translation, final int n )
 	{
-		if ( translation == null || translation.size() != n )
-			return null;
+		checkSize( "translation", translation, n );
 		final double[][] m = identity( n );
 		for ( int i = 0; i < n; i++ )
 			m[ i ][ n ] = translation.get( i );
@@ -217,37 +219,40 @@ final class MultiscaleTransformV06
 	}
 
 	/** The steps applied in order, i.e. the last one leftmost in the product. */
-	@SuppressWarnings( "java:S1168" )
 	private static double[][] fromSequence( final List< CoordinateTransformation > steps, final int n )
 	{
 		if ( steps == null )
-			return null;
+			throw new IllegalArgumentException( "sequence has no transformations" );
 		double[][] m = identity( n );
 		for ( final CoordinateTransformation step : steps )
-		{
-			final double[][] s = toHomogeneous( step, n );
-			if ( s == null )
-				return null;
-			m = multiply( s, m );
-		}
+			m = multiply( toHomogeneous( step, n ), m );
 		return m;
 	}
 
-	@SuppressWarnings( "java:S1168" )
 	private static double[][] fromRows( final List< List< Double > > rows, final int n, final int cols )
 	{
-		if ( rows == null || rows.size() != n )
-			return null;
+		checkSize( "matrix", rows, n );
 		final double[][] m = identity( n );
 		for ( int i = 0; i < n; i++ )
 		{
 			final List< Double > row = rows.get( i );
-			if ( row == null || row.size() != cols )
-				return null;
+			checkSize( "matrix row", row, cols );
 			for ( int j = 0; j < cols; j++ )
 				m[ i ][ j ] = row.get( j );
 		}
 		return m;
+	}
+
+	/**
+	 * Throws unless {@code values} holds {@code expected} entries. {@code null}
+	 * means the parameters are stored in an array via {@code path}.
+	 */
+	private static void checkSize( final String what, final List< ? > values, final int expected )
+	{
+		if ( values == null )
+			throw new IllegalArgumentException( what + " is not given inline" );
+		if ( values.size() != expected )
+			throw new IllegalArgumentException( what + " has " + values.size() + " entries, expected " + expected );
 	}
 
 	private static double[][] identity( final int n )
