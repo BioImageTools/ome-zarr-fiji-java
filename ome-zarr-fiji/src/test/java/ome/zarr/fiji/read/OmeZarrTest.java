@@ -492,8 +492,22 @@ class OmeZarrTest
 		assertSame( image, WindowManager.getCurrentImage(), "the image window is in front" );
 		assertEquals( width, image.getWidth() );
 		assertEquals( width, labels.getWidth() );
-		image.close();
-		labels.close();
+		closeWindow( image );
+		closeWindow( labels );
+	}
+
+	/**
+	 * Waits until {@code imp} knows its window before closing it. IJ1 registers the
+	 * window with the {@link WindowManager} before {@link ImagePlus#getWindow()}
+	 * returns it, and {@link ImagePlus#close()} leaves a window it does not know
+	 * open until the JVM exits.
+	 */
+	private static void closeWindow( final ImagePlus imp ) throws InterruptedException
+	{
+		for ( int i = 0; i < 100 && imp.getWindow() == null; i++ )
+			Thread.sleep( 50 );
+		assertNotNull( imp.getWindow(), imp.getTitle() + " has no window" );
+		imp.close();
 	}
 
 	/**
