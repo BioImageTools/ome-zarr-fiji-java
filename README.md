@@ -44,7 +44,8 @@ A convenience layer for using **OME-Zarr** in Fiji/ImageJ. Open a dataset the wa
 in, paste a URI, use the menu, or call it from a script. Support local and remote (https/s3) stores, as well as zipped
 OME-Zarr archives (`.ozx`, read by the default zarr-java [reader backend](#reader-backend)).
 
-If the dropped / pasted / linked target is not recognized as a **OME-Zarr v0.3 - v0.5** resource, it does nothing.
+If the dropped / pasted / linked target is not recognized as a **OME-Zarr v0.3 - v0.6** resource, it does nothing.
+OME-Zarr v0.6 images are read by the zarr-java [reader backend](#reader-backend) only; v0.6 scenes are not supported yet.
 
 # Features
 
@@ -235,7 +236,7 @@ We support two backends for reading OME-Zarrs:
 
 * [Zarr-java](https://github.com/zarr-developers/zarr-java) (default)
     * may be a bit quicker when opening remote resources.
-    * only supports OME-Zarr v0.4 and v0.5, not v0.3.
+    * supports OME-Zarr v0.4 – v0.6, not v0.3, and is the only one that reads v0.6.
 * [N5 library](https://github.com/saalfeldlab/n5)
     * shipped with Fiji, and the only one that reads OME-Zarr v0.3.
 
@@ -257,6 +258,7 @@ We support two backends for reading OME-Zarrs:
 
 | OME-Zarr                                               | Zarr | Supported                                               |
 |--------------------------------------------------------|------|---------------------------------------------------------|
+| [v0.6](https://ngff.openmicroscopy.org/specifications/0.6/index.html) | v3   | ✓ [zarr-java backend](#reader-backend) only, no scenes |
 | [v0.5](https://ngff.openmicroscopy.org/0.5/index.html) | v3   | ✓                                                      |
 | [v0.4](https://ngff.openmicroscopy.org/0.4/index.html) | v2   | ✓                                                      |
 | [v0.3](https://ngff.openmicroscopy.org/0.3/index.html) | v2   | ✓ [N5 backend](#reader-backend) only, i.e. Fiji-Latest |
@@ -272,6 +274,7 @@ Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
 | `multiscales` metadata: resolution levels, axis scales, units        | ✓                                                                                   |
 | `omero` metadata: channel names, colors, contrast limits, time point | ✓ see [below](#read-channel-information-from-ome-zarr-metadata)                     |
 | Labels                                                               | ✓ see [below](#label-images)                                                        |
+| v0.6 `coordinateTransformations` (translation, rotation, affine)     | ✓ zarr-java backend, in BigDataViewer only; displacements etc. are skipped          |
 | High-content screening (HCS): plates and wells                       | ✗                                                                                   |
 | bioformats2raw layout (several images in one Zarr)                   | ✗                                                                                   |
 | Scenes (OME-Zarr v0.6)                                               | ✗                                                                                   |
@@ -304,7 +307,7 @@ An image's label images (its `labels` group, e.g. segmentations) are opened alon
   <img src="doc/readme/imagej_label_image.gif" width="562" alt="Two ImageJ windows moving through the z slices together: IDR's 6001240 image (left) and its label image 0 in a window of its own, shown as grey values (right)">
 
 Not supported yet: label images inside `.ozx` archives. With the zarr-java backend, label images of OME-Zarr v0.4 are
-shown as grey values, since their `image-label` metadata is read for v0.5 only.
+shown as grey values, since their `image-label` metadata is read for v0.5 and later only.
 
 ### Dual dataset view
 
@@ -326,8 +329,10 @@ shown as grey values, since their `image-label` metadata is read for v0.5 only.
 
 # Known issues
 
-* Reading of OME-Zarrs version <= 0.2 is not supported. With the zarr-java backend, only OME-Zarr v0.4 and v0.5 are
-  supported, not v0.3.
+* Reading of OME-Zarrs version <= 0.2 is not supported. The zarr-java backend reads OME-Zarr v0.4 – v0.6 but not v0.3;
+  the N5 backend reads v0.3 – v0.5 but not v0.6.
+* The rotations and affines of OME-Zarr v0.6 are applied in BigDataViewer only. ImageJ shows the image unrotated, with
+  the pixel size of its resolution level.
 * Several features need Fiji-Latest. If you hit one of them on Fiji-Stable, please switch to
   [Fiji-Latest](https://imagej.net/software/fiji/downloads).
 
