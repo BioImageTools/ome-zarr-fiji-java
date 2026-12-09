@@ -53,6 +53,8 @@ import org.scijava.convert.ConvertService;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -65,6 +67,7 @@ import bdv.viewer.ViewerState;
 import bdv.viewer.render.MultiResolutionRenderer;
 import bdv.viewer.render.RenderTarget;
 import bdv.viewer.render.awt.BufferedImageRenderResult;
+import ij.ImageListener;
 import ij.ImagePlus;
 import ij.WindowManager;
 import ij.gui.Roi;
@@ -473,16 +476,46 @@ class OmeZarrTest
 		try (Context context = new Context())
 		{
 			OmeZarr omeZarr = new OmeZarr( path.toUri(), context, backend );
-			omeZarr.showInImageJ( 0 );
+			showAndWaitForTwoWindows( () -> omeZarr.showInImageJ( 0 ) );
 			assertImageAndLabelWindowsThenClose( 128 );
-			omeZarr.withPreferredMaxWidth( 64 ).showInImageJ();
+			showAndWaitForTwoWindows( () -> omeZarr.withPreferredMaxWidth( 64 ).showInImageJ() );
 			assertImageAndLabelWindowsThenClose( 64 );
 		}
 	}
 
-	private static void assertImageAndLabelWindowsThenClose( int width ) throws Exception
+	private static void showAndWaitForTwoWindows( final Runnable show ) throws InterruptedException
 	{
-		SwingUtilities.invokeAndWait( () -> {} ); // let Swing process the show
+		final CountDownLatch opened = new CountDownLatch( 2 );
+		final ImageListener listener = new ImageListener()
+		{
+			@Override
+			public void imageOpened( final ImagePlus imp )
+			{
+				opened.countDown();
+			}
+
+			@Override
+			public void imageClosed( final ImagePlus imp )
+			{}
+
+			@Override
+			public void imageUpdated( final ImagePlus imp )
+			{}
+		};
+		ImagePlus.addImageListener( listener );
+		try
+		{
+			show.run();
+			assertTrue( opened.await( 10, TimeUnit.SECONDS ), "the image and its label image did not open" );
+		}
+		finally
+		{
+			ImagePlus.removeImageListener( listener );
+		}
+	}
+
+	private static void assertImageAndLabelWindowsThenClose( int width )
+	{
 		assertEquals( 2, WindowManager.getImageCount(), "the image and its one label image" );
 		int[] ids = WindowManager.getIDList(); // in the order the windows opened
 		ImagePlus labels = WindowManager.getImage( ids[ 0 ] );
@@ -492,22 +525,8 @@ class OmeZarrTest
 		assertSame( image, WindowManager.getCurrentImage(), "the image window is in front" );
 		assertEquals( width, image.getWidth() );
 		assertEquals( width, labels.getWidth() );
-		closeWindow( image );
-		closeWindow( labels );
-	}
-
-	/**
-	 * Waits until {@code imp} knows its window before closing it. IJ1 registers the
-	 * window with the {@link WindowManager} before {@link ImagePlus#getWindow()}
-	 * returns it, and {@link ImagePlus#close()} leaves a window it does not know
-	 * open until the JVM exits.
-	 */
-	private static void closeWindow( final ImagePlus imp ) throws InterruptedException
-	{
-		for ( int i = 0; i < 100 && imp.getWindow() == null; i++ )
-			Thread.sleep( 50 );
-		assertNotNull( imp.getWindow(), imp.getTitle() + " has no window" );
-		imp.close();
+		image.close();
+		labels.close();
 	}
 
 	/**
