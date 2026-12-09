@@ -107,12 +107,12 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	/**
 	 * {@inheritDoc}
 	 * <p>
-	 * Reads with {@link ReadOptions#DEFAULT}, see {@link #read(URI, ReadOptions)}.
+	 * Reads with {@link ReadOptions#ReadOptions() default options}, see {@link #read(URI, ReadOptions)}.
 	 */
 	@Override
 	public final < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri )
 	{
-		return read( inputUri, ReadOptions.DEFAULT );
+		return read( inputUri, new ReadOptions() );
 	}
 
 	/**

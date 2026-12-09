@@ -28,15 +28,44 @@
  */
 package ome.zarr.imglib2;
 
+
+import java.util.Objects;
+
 /**
  * How {@link PyramidBackend#read(java.net.URI, ReadOptions)} reads an image.
  * Immutable.
  */
 public final class ReadOptions
 {
-	/** Read the way {@link PyramidBackend#read(java.net.URI)} does. */
-	public static final ReadOptions DEFAULT = new ReadOptions();
+	private final CellCacheConfig cellCacheConfig;
 
-	private ReadOptions()
-	{}
+	/** Reads the way {@link PyramidBackend#read(java.net.URI)} does. */
+	public ReadOptions()
+	{
+		this( CellCacheConfig.softRef() );
+	}
+
+	private ReadOptions( final CellCacheConfig cellCacheConfig )
+	{
+		this.cellCacheConfig = cellCacheConfig;
+	}
+
+	/**
+	 * Without this, {@link CellCacheConfig#softRef()}.
+	 *
+	 * @param cellCacheConfig which cache keeps the loaded cells of each resolution level
+	 * @return a copy that reads with that cell cache
+	 */
+	public ReadOptions withCellCacheConfig( final CellCacheConfig cellCacheConfig )
+	{
+		return new ReadOptions( Objects.requireNonNull( cellCacheConfig ) );
+	}
+
+	/**
+	 * @return which cell cache is used, never {@code null}, see {@link #withCellCacheConfig(CellCacheConfig)}
+	 */
+	public CellCacheConfig getCellCacheConfig()
+	{
+		return cellCacheConfig;
+	}
 }

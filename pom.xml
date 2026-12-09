@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
 	<parent>
@@ -150,8 +151,8 @@
 		<n5-zarr.version>2.0.2</n5-zarr.version>
 		<zarr-java.version>0.6.0</zarr-java.version>
 		<jacoco.version>0.8.13</jacoco.version>
-		<zarr.test.addOpens />
-		<zarr.test.addOpensX11 />
+		<zarr.test.addOpens/>
+		<zarr.test.addOpensX11/>
 
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
 		<sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
@@ -290,6 +291,9 @@
 						<breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
 						<ignoreMissingClasses>true</ignoreMissingClasses>
 						<ignoreMissingOldVersion>true</ignoreMissingOldVersion>
+						<excludes>
+							<exclude>ome.zarr.imglib2.ReadOptions#DEFAULT</exclude>
+						</excludes>
 					</parameter>
 				</configuration>
 			</plugin>
