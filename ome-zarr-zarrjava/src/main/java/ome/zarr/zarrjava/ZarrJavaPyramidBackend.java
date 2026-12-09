@@ -34,6 +34,8 @@ import java.net.URI;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +57,8 @@ import dev.zarr.conventions.ome.metadata.OmeroWindow;
 import dev.zarr.conventions.ome.metadata.transform.CoordinateTransformation;
 import dev.zarr.conventions.ome.metadata.transform.ScaleCoordinateTransformation;
 import dev.zarr.conventions.ome.metadata.transform.TranslationCoordinateTransformation;
+import dev.zarr.conventions.ome.v0_6.Scene;
+import dev.zarr.conventions.ome.v0_6.metadata.SceneMetadata;
 import dev.zarr.zarrjava.store.FilesystemStore;
 import dev.zarr.zarrjava.store.HttpStore;
 import dev.zarr.zarrjava.store.ReadOnlyZipStore;
@@ -92,6 +96,7 @@ import org.slf4j.LoggerFactory;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.PyramidLevelAccessException;
+import ome.zarr.imglib2.exceptions.SceneDatasetException;
 import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.AbstractPyramidBackend;
@@ -156,6 +161,19 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			final ReadOptions options )
 	{
 		final MultiscaleImage multiscaleImage = openMultiscaleImage( inputUri );
+		return readMultiscale( multiscaleImage, inputUri, MultiscaleTransformV06.read( multiscaleImage, inputUri ), null,
+				options );
+	}
+
+	/**
+	 * @param intrinsicTo transform from the image's intrinsic coordinate system
+	 *   into the one it is shown in, or {@code null} to show it in the intrinsic one
+	 * @param name the image's name, or {@code null} for the one its metadata gives
+	 */
+	private static < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale(
+			final MultiscaleImage multiscaleImage, final URI inputUri, final AffineTransform3D intrinsicTo,
+			final String name, final ReadOptions options )
+	{
 		final MultiscalesEntry entry = readMultiscalesEntry( multiscaleImage, inputUri );
 
 		final int numResolutionLevels = countResolutionLevels( multiscaleImage );
@@ -168,7 +186,6 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final long[] dimensions = reverseToLong( zarrShape );
 		final int numDimensions = dimensions.length;
 
-		final String name = entry.name != null ? entry.name : defaultName( inputUri );
 		final double[] level0Scales = getLevel0Scales( entry, numDimensions );
 
 		final CachedCellImg< T, ? >[] cachedCellImgs = Cast.unchecked( new CachedCellImg[ numResolutionLevels ] );
@@ -186,13 +203,13 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		}
 
 		final AffineTransform3D[] transforms = createTransforms( entry, numResolutionLevels, level0Scales );
-		concatenateMultiscaleTransform( transforms, multiscaleImage, inputUri );
+		preConcatenate( transforms, intrinsicTo );
 
 		final Omero omero = convertOmero( multiscaleImage.getOmeroMetadata() );
 		final ome.zarr.imglib2.metadata.ImageLabel labelMetadata = convertImageLabel( imageLabelOf( multiscaleImage ) );
 
 		return PyramidContents.< T >builder()
-				.name( name )
+				.name( name != null ? name : entry.name != null ? entry.name : defaultName( inputUri ) )
 				.type( type )
 				.transforms( transforms )
 				.cachedCellImgs( cachedCellImgs )
@@ -395,7 +412,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		}
 		catch ( ZarrException | IOException e )
 		{
-			checkForBioformats2rawLayout( handle, uri );
+			checkForMultiImageLayout( handle, uri );
 			throw new NotAMultiscaleImageException( uri.toString(), e );
 		}
 	}
@@ -403,17 +420,22 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	/**
 	 * Reads the zarr.json attributes and throws {@link MultiImageDatasetException}
 	 * if the {@code bioformats2raw.layout} marker is present in the {@code ome}
-	 * attribute. Called after {@link MultiscaleImage#open} fails so we never
-	 * make an extra network round-trip for datasets that open normally.
+	 * attribute, or {@link SceneDatasetException} if a {@code scene} is. Called
+	 * after {@link MultiscaleImage#open} fails so we never make an extra network
+	 * round-trip for datasets that open normally.
 	 */
-	private static void checkForBioformats2rawLayout( final StoreHandle handle, final URI uri )
+	private static void checkForMultiImageLayout( final StoreHandle handle, final URI uri )
 	{
 		try
 		{
 			final Attributes attrs = Group.open( handle ).metadata().attributes();
 			final Object ome = attrs.get( "ome" );
-			if ( ome instanceof Map && ( ( Map< ?, ? > ) ome ).containsKey( "bioformats2raw.layout" ) )
+			if ( !( ome instanceof Map ) )
+				return;
+			if ( ( ( Map< ?, ? > ) ome ).containsKey( "bioformats2raw.layout" ) )
 				throw new MultiImageDatasetException( uri.toString() );
+			if ( ( ( Map< ?, ? > ) ome ).containsKey( "scene" ) )
+				throw new SceneDatasetException( uri.toString(), sceneImagePaths( ( ( Map< ?, ? > ) ome ).get( "scene" ) ) );
 		}
 		catch ( MultiImageDatasetException e )
 		{
@@ -422,6 +444,94 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		catch ( Exception e )
 		{
 			logger.debug( "Could not read group attributes from {}: {}", uri, e.getMessage() );
+		}
+	}
+
+	/**
+	 * The image paths in the raw {@code scene} attribute, read without parsing it
+	 * as {@link SceneMetadata}, so that a scene this backend cannot place is still
+	 * recognized as one.
+	 */
+	private static List< String > sceneImagePaths( final Object scene )
+	{
+		final Set< String > paths = new LinkedHashSet<>();
+		final Object transformations = scene instanceof Map ? ( ( Map< ?, ? > ) scene ).get( "coordinateTransformations" ) : null;
+		if ( transformations instanceof List )
+			for ( final Object ct : ( List< ? > ) transformations )
+				if ( ct instanceof Map )
+					for ( final String end : new String[] { "input", "output" } )
+					{
+						final Object ref = ( ( Map< ?, ? > ) ct ).get( end );
+						final Object path = ref instanceof Map ? ( ( Map< ?, ? > ) ref ).get( "path" ) : null;
+						if ( path instanceof String && !( ( String ) path ).isEmpty() )
+							paths.add( ( String ) path );
+					}
+		return new ArrayList<>( paths );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * An image that cannot be read, or that the scene's transformations do not
+	 * connect to the reference coordinate system, is logged and left out. Label
+	 * images of the scene's images are not listed.
+	 *
+	 * @throws NotAMultiscaleImageException if no image of the scene could be placed
+	 */
+	@Override
+	public List< PyramidContents< ? > > readScene( final URI sceneUri, final ReadOptions options )
+	{
+		if ( sceneUri == null )
+			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
+		final SceneMetadata scene = openSceneMetadata( sceneUri );
+		final Map< String, dev.zarr.conventions.ome.v0_6.MultiscaleImage > images = new LinkedHashMap<>();
+		final Map< String, dev.zarr.conventions.ome.v0_6.metadata.MultiscalesEntry > entries = new LinkedHashMap<>();
+		for ( final String path : SceneTransforms.imagePaths( scene ) )
+		{
+			final URI imageUri = ZarrUtils.childUri( sceneUri, path );
+			try
+			{
+				final MultiscaleImage image = openMultiscaleImage( imageUri );
+				if ( !( image instanceof dev.zarr.conventions.ome.v0_6.MultiscaleImage ) )
+				{
+					logger.warn( "Leaving image '{}' out of the scene at {}: it is not an OME-Zarr 0.6 image", path, sceneUri );
+					continue;
+				}
+				final dev.zarr.conventions.ome.v0_6.MultiscaleImage v06 = ( dev.zarr.conventions.ome.v0_6.MultiscaleImage ) image;
+				entries.put( path, v06.getMultiscalesEntry( 0 ) );
+				images.put( path, v06 );
+			}
+			catch ( ZarrException | RuntimeException e )
+			{
+				logger.warn( "Leaving image '{}' out of the scene at {}: {}", path, sceneUri, e.getMessage() );
+			}
+		}
+		final Map< String, AffineTransform3D > toReference = SceneTransforms.toReference( scene, entries, sceneUri );
+		final List< PyramidContents< ? > > contents = new ArrayList<>();
+		for ( final Map.Entry< String, AffineTransform3D > image : toReference.entrySet() )
+		{
+			final String path = image.getKey();
+			contents.add( readMultiscale( images.get( path ), ZarrUtils.childUri( sceneUri, path ), image.getValue(), path,
+					options ) );
+		}
+		if ( contents.isEmpty() )
+			throw new NotAMultiscaleImageException( "No image of the scene could be placed: " + sceneUri );
+		return contents;
+	}
+
+	private SceneMetadata openSceneMetadata( final URI sceneUri )
+	{
+		try
+		{
+			return Scene.openScene( resolveHandle( sceneUri ) ).getSceneMetadata();
+		}
+		catch ( StoreException e )
+		{
+			throw new StoreAccessException( sceneUri.toString(), e );
+		}
+		catch ( IOException | ZarrException e )
+		{
+			throw new NotAMultiscaleImageException( sceneUri.toString(), e );
 		}
 	}
 
@@ -452,7 +562,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			// missing-metadata error rather than letting them bubble up unhandled.
 			final StoreHandle handle = multiscaleImage.getStoreHandle();
 			if ( handle != null )
-				checkForBioformats2rawLayout( handle, inputUri );
+				checkForMultiImageLayout( handle, inputUri );
 			throw new NotAMultiscaleImageException( "No multiscale metadata at: " + inputUri, e );
 		}
 	}
@@ -516,7 +626,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final AxisCalibration[] axes = createAxisCalibrations( entry.axes, axisScales );
 
 		final AffineTransform3D[] transforms = createTransforms( entry, entry.datasets.size(), level0Scales );
-		concatenateMultiscaleTransform( transforms, parent, arrayUri );
+		preConcatenate( transforms, MultiscaleTransformV06.read( parent, arrayUri ) );
 		final AffineTransform3D transform = transforms[ levelIndex ];
 		final Omero omero = convertOmero( parent.getOmeroMetadata() );
 		final String name = entry.name != null ? entry.name : defaultName( arrayUri );
@@ -669,17 +779,16 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	/**
-	 * Appends the multiscales-level transformation of an OME-Zarr v0.6 image (e.g.
-	 * a rotation into "world") to every level transform; no-op for other versions.
+	 * Appends {@code intrinsicTo}, e.g. the multiscales-level transformation of an
+	 * OME-Zarr v0.6 image (a rotation into "world"), to every level transform;
+	 * no-op for {@code null}.
 	 */
-	private static void concatenateMultiscaleTransform( final AffineTransform3D[] transforms,
-			final MultiscaleImage image, final URI location )
+	private static void preConcatenate( final AffineTransform3D[] transforms, final AffineTransform3D intrinsicTo )
 	{
-		final AffineTransform3D multiscaleTransform = MultiscaleTransformV06.read( image, location );
-		if ( multiscaleTransform == null )
+		if ( intrinsicTo == null )
 			return;
 		for ( final AffineTransform3D t : transforms )
-			t.preConcatenate( multiscaleTransform );
+			t.preConcatenate( intrinsicTo );
 	}
 
 	private static double[] computeLevelScale( final MultiscalesEntry entry, final int level,

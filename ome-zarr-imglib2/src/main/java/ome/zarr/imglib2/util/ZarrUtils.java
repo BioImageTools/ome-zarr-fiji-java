@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -306,6 +307,29 @@ public class ZarrUtils
 			return null;
 		final String s = uri.toString();
 		return s.endsWith( "/" ) ? URI.create( s.substring( 0, s.length() - 1 ) ) : uri;
+	}
+
+	/**
+	 * Location of the node at {@code relativePath} below {@code uri}, e.g. a label
+	 * image ({@code labels/cells}) or an image of a scene. Characters a URI path
+	 * cannot hold, e.g. spaces, are encoded; slashes separate segments.
+	 *
+	 * @param uri location of the parent group
+	 * @param relativePath path below it, as Zarr metadata names it
+	 * @return the child location
+	 * @throws IllegalArgumentException if {@code relativePath} is not a valid path
+	 */
+	public static URI childUri( final URI uri, final String relativePath )
+	{
+		try
+		{
+			final String encodedPath = new URI( null, null, relativePath, null ).getRawPath();
+			return URI.create( stripTrailingSlash( uri ) + "/" + encodedPath );
+		}
+		catch ( URISyntaxException e )
+		{
+			throw new IllegalArgumentException( "Not a valid path: " + relativePath, e );
+		}
 	}
 
 	/**

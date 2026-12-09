@@ -45,7 +45,8 @@ in, paste a URI, use the menu, or call it from a script. Support local and remot
 OME-Zarr archives (`.ozx`, read by the default zarr-java [reader backend](#reader-backend)).
 
 If the dropped / pasted / linked target is not recognized as a **OME-Zarr v0.3 - v0.6** resource, it does nothing.
-OME-Zarr v0.6 images are read by the zarr-java [reader backend](#reader-backend) only; v0.6 scenes are not supported yet.
+OME-Zarr v0.6 images and scenes are read by the zarr-java [reader backend](#reader-backend) only; scenes are shown in
+BigDataViewer only.
 
 # Features
 
@@ -258,7 +259,7 @@ We support two backends for reading OME-Zarrs:
 
 | OME-Zarr                                               | Zarr | Supported                                               |
 |--------------------------------------------------------|------|---------------------------------------------------------|
-| [v0.6](https://ngff.openmicroscopy.org/specifications/0.6/index.html) | v3   | ✓ [zarr-java backend](#reader-backend) only, no scenes |
+| [v0.6](https://ngff.openmicroscopy.org/specifications/0.6/index.html) | v3   | ✓ [zarr-java backend](#reader-backend) only            |
 | [v0.5](https://ngff.openmicroscopy.org/0.5/index.html) | v3   | ✓                                                      |
 | [v0.4](https://ngff.openmicroscopy.org/0.4/index.html) | v2   | ✓                                                      |
 | [v0.3](https://ngff.openmicroscopy.org/0.3/index.html) | v2   | ✓ [N5 backend](#reader-backend) only, i.e. Fiji-Latest |
@@ -277,7 +278,15 @@ Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
 | v0.6 `coordinateTransformations` (translation, rotation, affine)     | ✓ zarr-java backend, in BigDataViewer only; displacements etc. are skipped          |
 | High-content screening (HCS): plates and wells                       | ✗                                                                                   |
 | bioformats2raw layout (several images in one Zarr)                   | ✗                                                                                   |
-| Scenes (OME-Zarr v0.6)                                               | ✗                                                                                   |
+| Scenes (OME-Zarr v0.6)                                               | ✓ zarr-java backend, in BigDataViewer only, see [below](#scenes)                    |
+
+### Scenes
+
+An OME-Zarr v0.6 scene is a group whose metadata places several images in a common coordinate system, e.g. tiles of a
+stitched acquisition. Opening it in BigDataViewer shows all of its images, each at its place in the scene's first
+coordinate system. The ImageJ options cannot show a scene; they list the images instead, which can then be opened one
+at a time. Images that the scene's transformations cannot place (e.g. only through a displacement field) are left out,
+with a warning in the log. Label images of a scene's images are not shown.
 
 ### Read channel information from OME-Zarr metadata
 

@@ -35,7 +35,6 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -57,6 +56,8 @@ import ome.zarr.imglib2.metadata.AxisCalibration;
 import ome.zarr.imglib2.s3.exceptions.AwsProfileNotFoundException;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
+import ome.zarr.imglib2.exceptions.SceneDatasetException;
+import ome.zarr.imglib2.exceptions.SceneUnsupportedException;
 import ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException;
 import ome.zarr.fiji.bdv.PyramidalBdv;
 import ome.zarr.fiji.ij.PyramidalDataset;
@@ -112,6 +113,8 @@ public class OmeZarr
 	private ReadOptions readOptions = new ReadOptions();
 
 	private PyramidContents< ? > cachedContents;
+
+	private List< PyramidContents< ? > > cachedScene;
 
 	/**
 	 * The OME-Zarr at {@code inputUri} with an explicit backend.
@@ -274,6 +277,22 @@ public class OmeZarr
 			logDimensions( contents );
 		}
 		return cachedContents;
+	}
+
+	/**
+	 * Reads (once, then caches) the images of the OME-Zarr 0.6 scene at the
+	 * configured location, see {@link PyramidBackend#readScene}. {@link #readContents()}
+	 * throws {@link SceneDatasetException} for a scene.
+	 *
+	 * @return the images of the scene, each placed in the scene's reference coordinate system
+	 */
+	// java:S1452: each image of a scene has a pixel type of its own.
+	@SuppressWarnings( "java:S1452" )
+	public List< PyramidContents< ? > > readScene()
+	{
+		if ( cachedScene == null )
+			cachedScene = backend.readScene( inputUri, readOptions );
+		return cachedScene;
 	}
 
 	/**
@@ -524,6 +543,9 @@ public class OmeZarr
 	 * Adds the {@link ome.zarr.fiji.Pyramidal} as a {@link PyramidalBdv} to the already open
 	 * BigDataViewer window of {@code bdvHandle}, and registers it with the {@link PyramidalService} lifecycle.
 	 * Unlike {@link #showInBdv()}, it does not change the viewer's timepoint.
+	 * <p>
+	 * An OME-Zarr 0.6 scene is shown as all of its images, placed in the scene's
+	 * reference coordinate system and loaded through one queue.
 	 *
 	 * @param bdvHandle the BigDataViewer to add to, or {@code null} to open a new window like {@link #showInBdv()}
 	 * @return the resulting {@link BdvHandle}, or {@code null} if opening failed or
@@ -533,7 +555,15 @@ public class OmeZarr
 	{
 		return openPyramidImage(
 				() -> {
-					PyramidContents< ? > pyramidContents = readContents();
+					final PyramidContents< ? > pyramidContents;
+					try
+					{
+						pyramidContents = readContents();
+					}
+					catch ( SceneDatasetException e )
+					{
+						return showSceneInBdv( bdvHandle );
+					}
 					if ( uncalibratedAndDeclined( pyramidContents ) )
 						return null;
 					final PyramidalBdv< ? > pyramidal = new PyramidalBdv<>( context, pyramidContents, sharedQueue );
@@ -543,6 +573,29 @@ public class OmeZarr
 					logger.info( "{} pyramidal in BigDataViewer: {}", bdvHandle == null ? "Opened" : "Added", inputUri );
 					return result;
 				} );
+	}
+
+	/**
+	 * Shows the images of the scene in {@code bdvHandle}, or in a new window for
+	 * {@code null}, all loaded through the first image's queue.
+	 */
+	private BdvHandle showSceneInBdv( final BdvHandle bdvHandle )
+	{
+		PyramidalBdv< ? > first = null;
+		BdvHandle result = bdvHandle;
+		for ( final PyramidContents< ? > image : readScene() )
+		{
+			final PyramidalBdv< ? > pyramidal = first == null
+					? new PyramidalBdv<>( context, image, sharedQueue )
+					: first.onSameQueue( image );
+			if ( first == null )
+				first = pyramidal;
+			result = BdvUtils.show( pyramidal, result );
+		}
+		context.getService( ActiveViewerService.class ).setActiveViewer( result.getViewerPanel() );
+		logger.info( "{} scene of {} images in BigDataViewer: {}", bdvHandle == null ? "Opened" : "Added",
+				readScene().size(), inputUri );
+		return result;
 	}
 
 	/**
@@ -592,16 +645,7 @@ public class OmeZarr
 
 	private URI labelImageUri( final String name )
 	{
-		try
-		{
-			// encodes characters a URI path cannot hold, e.g. spaces
-			final String encodedName = new URI( null, null, name, null ).getRawPath();
-			return URI.create( ZarrUtils.stripTrailingSlash( inputUri ) + "/labels/" + encodedName );
-		}
-		catch ( URISyntaxException e )
-		{
-			throw new IllegalArgumentException( "Not a valid label image name: " + name, e );
-		}
+		return ZarrUtils.childUri( inputUri, "labels/" + name );
 	}
 
 	/**
@@ -613,6 +657,10 @@ public class OmeZarr
 		try
 		{
 			return imageOpener.get();
+		}
+		catch ( SceneDatasetException e )
+		{
+			showSceneOnlyInBdv( e );
 		}
 		catch ( MultiImageDatasetException e )
 		{
@@ -642,6 +690,10 @@ public class OmeZarr
 		{
 			showZipArchiveUnsupported( e );
 		}
+		catch ( SceneUnsupportedException e )
+		{
+			showSceneUnsupported( e );
+		}
 		catch ( StoreAccessException e )
 		{
 			showStoreAccessError( e );
@@ -661,6 +713,36 @@ public class OmeZarr
 	{
 		errorHandler.accept( e.getMessage() );
 		logger.info( e.getMessage() );
+	}
+
+	/**
+	 * A scene places its images in a common space, which only BigDataViewer can
+	 * show, so the ImageJ paths name the images to open one at a time instead.
+	 */
+	private void showSceneOnlyInBdv( final SceneDatasetException e )
+	{
+		final StringBuilder message = new StringBuilder( CANNOT_OPEN_MESSAGE_PREFIX ).append( inputUri ).append( "\n\r\n" )
+				.append( "This is an OME-Zarr scene: it places " ).append( e.getImagePaths().size() )
+				.append( " images in a common coordinate system, which only BigDataViewer can show.\n\r\n" )
+				.append( "Please choose a BigDataViewer option under "
+						+ "Plugins > OME-Zarr > Settings > Opening Behavior Settings, "
+						+ "or open one image of the scene on its own:\n" );
+		for ( final String path : e.getImagePaths() )
+			message.append( "- " ).append( path ).append( "\n" );
+		errorHandler.accept( message.toString() );
+		logger.info( "Cannot show the scene at {} as a single image", inputUri );
+	}
+
+	private void showSceneUnsupported( final SceneUnsupportedException e )
+	{
+		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
+				+ "This is an OME-Zarr scene, which the " + e.getBackendName()
+				+ " reader backend cannot read.\n\r\n"
+				+ "Please switch the reader backend to zarr-java under "
+				+ "Plugins > OME-Zarr > Settings > Opening Behavior Settings.\n\r\n"
+				+ "If zarr-java is not offered there, enable the OME-Zarr update site under "
+				+ "Help > Update... > Manage Update Sites." );
+		logger.info( "Cannot open {} with the {} backend: scenes are unsupported", inputUri, e.getBackendName() );
 	}
 
 	private void showSingleArrayAxesUnknown( final SingleArrayAxesUnknownException e )

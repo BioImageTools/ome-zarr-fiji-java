@@ -29,9 +29,12 @@
 package ome.zarr.imglib2;
 
 import java.net.URI;
+import java.util.List;
 
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
+
+import ome.zarr.imglib2.exceptions.SceneUnsupportedException;
 
 /**
  * Plug-point for reading an OME-Zarr image as a resolution pyramid.
@@ -83,6 +86,8 @@ public interface PyramidBackend
 	 * @throws ome.zarr.imglib2.exceptions.MultiImageDatasetException if the
 	 *   location is a container of multiple images (e.g. a
 	 *   {@code bioformats2raw.layout} group) rather than a single image
+	 * @throws ome.zarr.imglib2.exceptions.SceneDatasetException if the location
+	 *   is an OME-Zarr 0.6 scene, to be read with {@link #readScene(URI, ReadOptions)}
 	 * @throws ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException if the
 	 *   location is a single array whose axes cannot be determined — it declares
 	 *   no {@code dimension_names} and no parent multiscales metadata listing it
@@ -102,6 +107,31 @@ public interface PyramidBackend
 	default < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri, final ReadOptions options )
 	{
 		return read( inputUri );
+	}
+
+	/**
+	 * Reads the OME-Zarr 0.6 scene at {@code sceneUri}: the images it places,
+	 * each with transforms that lead into the scene's reference coordinate
+	 * system rather than into the image's own. Its first coordinate system is
+	 * the reference, as the specification recommends.
+	 * <p>
+	 * {@link #read(URI)} recognizes a scene and throws
+	 * {@link ome.zarr.imglib2.exceptions.SceneDatasetException}, which is what
+	 * tells a caller to come here. This default throws, for backends that
+	 * cannot read scenes.
+	 *
+	 * @param sceneUri location of the scene group
+	 * @param options how to read its images
+	 * @return the images of the scene that could be placed, in the order the
+	 *   scene names them, each named after its path
+	 * @throws ome.zarr.imglib2.exceptions.SceneUnsupportedException if this
+	 *   backend cannot read scenes
+	 */
+	// java:S1452: each image of a scene has a pixel type of its own.
+	@SuppressWarnings( "java:S1452" )
+	default List< PyramidContents< ? > > readScene( final URI sceneUri, final ReadOptions options )
+	{
+		throw new SceneUnsupportedException( String.valueOf( sceneUri ), getName() );
 	}
 
 	/**
