@@ -104,11 +104,7 @@ final class MultiscaleTransformV06
 			final List< Axis > outputAxes = output != null && output.axes != null ? output.axes : intrinsic.axes;
 			try
 			{
-				if ( outputAxes.size() != intrinsic.axes.size() )
-					throw new IllegalArgumentException( "output has " + outputAxes.size() + " axes, expected "
-							+ intrinsic.axes.size() );
-				final double[][] m = toHomogeneous( ct, intrinsic.axes.size() );
-				return toAffine3D( m, spatialIndices( intrinsic.axes ), spatialIndices( outputAxes ) );
+				return toAffine3D( ct, intrinsic.axes, outputAxes );
 			}
 			catch ( IllegalArgumentException e )
 			{
@@ -118,6 +114,23 @@ final class MultiscaleTransformV06
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Spatial part of {@code ct}, which maps a coordinate system with
+	 * {@code inputAxes} to one with {@code outputAxes}.
+	 *
+	 * @throws IllegalArgumentException if {@code ct} is not linear, stores its
+	 *         parameters in an array, or the two axis lists differ in length
+	 */
+	static AffineTransform3D toAffine3D( final CoordinateTransformation ct, final List< Axis > inputAxes,
+			final List< Axis > outputAxes )
+	{
+		if ( outputAxes.size() != inputAxes.size() )
+			throw new IllegalArgumentException( "output has " + outputAxes.size() + " axes, expected "
+					+ inputAxes.size() );
+		final double[][] m = toHomogeneous( ct, inputAxes.size() );
+		return toAffine3D( m, spatialIndices( inputAxes ), spatialIndices( outputAxes ) );
 	}
 
 	/** True if {@code ct} reads from {@code intrinsic} in the same image (or names no input). */

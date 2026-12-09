@@ -59,8 +59,10 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -85,6 +87,7 @@ import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
+import ome.zarr.imglib2.exceptions.SceneDatasetException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
 import ome.zarr.imglib2.metadata.AxisCalibration;
@@ -262,8 +265,11 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		final OmeNgffMetadata metadata = readMetadataOrNull( reader, node );
 		if ( metadata == null )
 		{
-			if ( isBioformats2rawLayout( reader ) )
+			final JsonObject ome = readOmeAttribute( reader );
+			if ( ome != null && ome.has( "bioformats2raw.layout" ) )
 				throw new MultiImageDatasetException( inputUri.toString() );
+			if ( ome != null && ome.has( "scene" ) )
+				throw new SceneDatasetException( inputUri.toString(), sceneImagePaths( ome.get( "scene" ) ) );
 			throw new NotAMultiscaleImageException( inputUri.toString() );
 		}
 		return metadata;
@@ -389,18 +395,40 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		return new String[ 0 ];
 	}
 
-	private static boolean isBioformats2rawLayout( final N5Reader reader )
+	/** The root's {@code ome} attribute, or {@code null} if it has none or it cannot be read. */
+	private static JsonObject readOmeAttribute( final N5Reader reader )
 	{
 		try
 		{
 			final JsonElement ome = reader.getAttribute( "", "ome", JsonElement.class );
-			return ome != null && ome.isJsonObject() && ome.getAsJsonObject().has( "bioformats2raw.layout" );
+			return ome != null && ome.isJsonObject() ? ome.getAsJsonObject() : null;
 		}
 		catch ( final RuntimeException e )
 		{
 			logger.debug( "Could not read 'ome' attribute: {}", e.getMessage() );
-			return false;
+			return null;
 		}
+	}
+
+	/**
+	 * The image paths a scene's transformations refer to, so that the user can be
+	 * told which images to open: this backend cannot place them, see
+	 * {@link PyramidBackend#readScene}.
+	 */
+	private static List< String > sceneImagePaths( final JsonElement scene )
+	{
+		final Set< String > paths = new LinkedHashSet<>();
+		final JsonElement transformations = scene.isJsonObject() ? scene.getAsJsonObject().get( "coordinateTransformations" ) : null;
+		if ( transformations != null && transformations.isJsonArray() )
+			for ( final JsonElement ct : transformations.getAsJsonArray() )
+				for ( final String end : new String[] { "input", "output" } )
+				{
+					final JsonElement ref = ct.isJsonObject() ? ct.getAsJsonObject().get( end ) : null;
+					final JsonElement path = ref != null && ref.isJsonObject() ? ref.getAsJsonObject().get( "path" ) : null;
+					if ( path != null && path.isJsonPrimitive() && !path.getAsString().isEmpty() )
+						paths.add( path.getAsString() );
+				}
+		return new ArrayList<>( paths );
 	}
 
 	private static Multiscale buildMultiscale( final OmeNgffMetadata metadata, final int multiscaleIndex )

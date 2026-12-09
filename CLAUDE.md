@@ -377,7 +377,19 @@ registered) would be the alternative. Java package names stay `ome.zarr.*` throu
   e.g. "world"), which zarr-java's version-independent `getMultiscaleNode` leaves out. `MultiscaleTransformV06` reads
   them from the typed v0.6 entry and `ZarrJavaPyramidBackend` pre-concatenates them onto every level transform. Only
   linear types with inline parameters map onto an `AffineTransform3D`; displacements, coordinates, `mapAxis` etc. are
-  skipped with a warning so the image still opens in its intrinsic space. v0.6 scenes are not read yet.
+  skipped with a warning so the image still opens in its intrinsic space.
+
+  **Scenes (issue #151)** are a second read method, `PyramidBackend.readScene`, not a variant of `read`: a scene has no
+  image of its own, so it does not fit one `PyramidContents`. `read` recognizes one (the `scene` key, checked in the same
+  failure path as `bioformats2raw.layout`, so a normal image pays no extra request) and throws `SceneDatasetException`,
+  a `MultiImageDatasetException` so that older catchers still report it sensibly. `OmeZarr.showInBdv` catches it and
+  shows `readScene`; every ImageJ path reports it with the scene's image paths, since ImageJ has no common space. The
+  interface default throws `SceneUnsupportedException` (N5), mirroring `ZipArchiveUnsupportedException`. That is the
+  throwing default PR #139 avoided for a *setter*, but a read that some data cannot satisfy is already how archives
+  work, and it keeps callers on `PyramidBackend`. `SceneTransforms` walks the coordinate system graph rather than
+  following the scene transformations one hop: the spec allows multi-hop chains and edges pointing towards an image,
+  and the per-image multiscales transformations are edges of the same graph. zarr-java's own `SceneReferenceResolver`
+  is package-private, so it cannot be reused.
 
   Every AWS SDK reference lives in the package-private `S3StoreFactory` (the AWS SDK arrives transitively via
   zarr-java), so the SDK is loaded only when an `s3:` URI is actually opened; `file:`/`http(s):` datasets never touch
