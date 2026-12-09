@@ -44,6 +44,7 @@ import org.scijava.Context;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
+import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidBackendTestBase;
 import ome.zarr.ZarrTestUtils;
 
@@ -54,6 +55,12 @@ class N5PyramidBackendTest implements PyramidBackendTestBase
 	{
 		Path path = ZarrTestUtils.resourcePath( resource );
 		return new N5PyramidBackend().read( path.toUri() );
+	}
+
+	@Override
+	public PyramidBackend backend()
+	{
+		return new N5PyramidBackend();
 	}
 
 	@Test

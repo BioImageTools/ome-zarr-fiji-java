@@ -87,7 +87,7 @@ public interface PyramidBackend
 	 *   location is a container of multiple images (e.g. a
 	 *   {@code bioformats2raw.layout} group) rather than a single image
 	 * @throws ome.zarr.imglib2.exceptions.SceneDatasetException if the location
-	 *   is an OME-Zarr 0.6 scene, to be read with {@link #readScene(URI)}
+	 *   is an OME-Zarr 0.6 scene, to be read with {@link #readScene(URI, ReadOptions)}
 	 * @throws ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException if the
 	 *   location is a single array whose axes cannot be determined — it declares
 	 *   no {@code dimension_names} and no parent multiscales metadata listing it
@@ -121,6 +121,7 @@ public interface PyramidBackend
 	 * cannot read scenes.
 	 *
 	 * @param sceneUri location of the scene group
+	 * @param options how to read its images
 	 * @return the images of the scene that could be placed, in the order the
 	 *   scene names them, each named after its path
 	 * @throws ome.zarr.imglib2.exceptions.SceneUnsupportedException if this
@@ -128,7 +129,7 @@ public interface PyramidBackend
 	 */
 	// java:S1452: each image of a scene has a pixel type of its own.
 	@SuppressWarnings( "java:S1452" )
-	default List< PyramidContents< ? > > readScene( final URI sceneUri )
+	default List< PyramidContents< ? > > readScene( final URI sceneUri, final ReadOptions options )
 	{
 		throw new SceneUnsupportedException( String.valueOf( sceneUri ), getName() );
 	}

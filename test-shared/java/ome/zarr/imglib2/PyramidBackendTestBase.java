@@ -39,21 +39,27 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.imglib2.Cursor;
 import net.imglib2.RandomAccess;
+import net.imglib2.cache.Cache;
+import net.imglib2.cache.img.CachedCellImg;
 import net.imglib2.img.Img;
 import net.imglib2.realtransform.AffineTransform3D;
 import net.imglib2.type.numeric.integer.UnsignedByteType;
+import net.imglib2.util.Intervals;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.scijava.Context;
 
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import ome.zarr.ZarrTestUtils;
@@ -194,6 +200,60 @@ public interface PyramidBackendTestBase
 			titleValues.put( "text", "no colors LUT" );
 			assertEquals( titleValues, title.values() );
 		}
+	}
+
+	/**
+	 * @return the backend under test
+	 */
+	PyramidBackend backend();
+
+	/**
+	 * The cell caches: by default and with {@code softRef()} every loaded cell
+	 * survives a garbage collection, with a bounded one only that many do, and
+	 * with {@code weakRef()} none.
+	 */
+	@Test
+	default void testCellCacheConfig() throws Exception
+	{
+		// level 0 of this dataset has 4 timepoints x 3 channels = 12 cells
+		final URI uri = ZarrTestUtils.resourcePath( "ome/zarr/testdata/5d_testing/5d_dataset_v5.ome.zarr" ).toUri();
+		assertCellsKeptAfterGc( backend().read( uri ), 12 );
+		assertCellsKeptAfterGc( backend().read( uri, new ReadOptions().withCellCacheConfig( CellCacheConfig.softRef() ) ), 12 );
+		assertCellsKeptAfterGc( backend().read( uri, new ReadOptions().withCellCacheConfig( CellCacheConfig.weakRef() ) ), 0 );
+		assertCellsKeptAfterGc( backend().read( uri, new ReadOptions().withCellCacheConfig( CellCacheConfig.boundedSoftRef( 5 ) ) ), 5 );
+		assertCellsKeptAfterGc( backend().read( uri, new ReadOptions().withCellCacheConfig( CellCacheConfig.guardedStrongRef( 5 ) ) ), 5 );
+		assertThrows( IllegalArgumentException.class, () -> CellCacheConfig.boundedSoftRef( Integer.MAX_VALUE + 1L ) );
+		assertThrows( IllegalArgumentException.class, () -> CellCacheConfig.guardedStrongRef( 0 ) );
+	}
+
+	/**
+	 * Loads every cell of level 0, drops all references to them, and runs the
+	 * garbage collector until {@code expected} of them are left in the cache, or
+	 * gives up after 100 runs. No waiting is needed in between, as
+	 * {@code GuardedStrongRefLoaderCache.getIfPresent} runs Caffeine's pending
+	 * evictions itself.
+	 */
+	static void assertCellsKeptAfterGc( final PyramidContents< ? > contents, final long expected )
+	{
+		final CachedCellImg< ?, ? > img = assertInstanceOf( CachedCellImg.class, contents.asImg( 0 ) );
+		loadAllCells( img );
+		final long numCells = Intervals.numElements( img.getCellGrid().getGridDimensions() );
+		final Cache< Long, ? > cache = img.getCache();
+		long kept = -1;
+		for ( int attempt = 0; attempt < 100 && kept != expected; attempt++ )
+		{
+			System.gc();
+			kept = LongStream.range( 0, numCells ).filter( i -> cache.getIfPresent( i ) != null ).count();
+		}
+		assertEquals( expected, kept, "cells still cached after a garbage collection" );
+	}
+
+	/** In a method of its own, so that no cursor of the caller keeps its last cell reachable. */
+	static void loadAllCells( final CachedCellImg< ?, ? > img )
+	{
+		final Cursor< ? > cursor = img.cursor();
+		while ( cursor.hasNext() )
+			cursor.next();
 	}
 
 	/**

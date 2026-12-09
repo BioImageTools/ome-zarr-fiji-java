@@ -50,6 +50,8 @@ import ij.IJ;
 import ij.gui.YesNoCancelDialog;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.CellCacheConfig;
+import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.metadata.AxisCalibration;
 import ome.zarr.imglib2.s3.exceptions.AwsProfileNotFoundException;
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
@@ -100,13 +102,15 @@ public class OmeZarr
 
 	private final PyramidBackend backend;
 
-	private final Integer preferredMaxWidth;
+	private Integer preferredMaxWidth;
 
-	private final Consumer< String > errorHandler;
+	private Consumer< String > errorHandler;
 
 	private final Predicate< String > openAnywayConfirmation;
 
-	private final SharedQueue sharedQueue;
+	private SharedQueue sharedQueue;
+
+	private ReadOptions readOptions = new ReadOptions();
 
 	private PyramidContents< ? > cachedContents;
 
@@ -143,20 +147,25 @@ public class OmeZarr
 			final Integer preferredMaxWidth, final Consumer< String > errorHandler,
 			final Predicate< String > openAnywayConfirmation )
 	{
-		this( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, null );
-	}
-
-	private OmeZarr( final URI inputUri, final Context context, final PyramidBackend backend,
-			final Integer preferredMaxWidth, final Consumer< String > errorHandler,
-			final Predicate< String > openAnywayConfirmation, final SharedQueue sharedQueue )
-	{
 		this.inputUri = inputUri;
 		this.context = context;
 		this.backend = backend;
 		this.preferredMaxWidth = preferredMaxWidth;
 		this.errorHandler = errorHandler;
 		this.openAnywayConfirmation = openAnywayConfirmation;
-		this.sharedQueue = sharedQueue;
+	}
+
+	/**
+	 * A copy of {@code other} for the {@code with...} methods to change one setting
+	 * of. It does not share {@code other}'s cached {@link PyramidContents}.
+	 */
+	private OmeZarr( final OmeZarr other )
+	{
+		this( other.inputUri, other.context, other.backend, other.preferredMaxWidth, other.errorHandler,
+				other.openAnywayConfirmation );
+		sharedQueue = other.sharedQueue;
+		readOptions = other.readOptions;
+		cachedContents = null;
 	}
 
 	/**
@@ -169,7 +178,24 @@ public class OmeZarr
 	 */
 	public OmeZarr withPreferredMaxWidth( final Integer preferredMaxWidth )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.preferredMaxWidth = preferredMaxWidth;
+		return copy;
+	}
+
+	/**
+	 * A copy of this that reads its images with {@code cellCacheConfig}, see
+	 * {@link ReadOptions#withCellCacheConfig(CellCacheConfig)}. The copy reads them
+	 * anew rather than reusing the {@link PyramidContents} this one has already read.
+	 *
+	 * @param cellCacheConfig see {@link ReadOptions#withCellCacheConfig(CellCacheConfig)}
+	 * @return the copy
+	 */
+	public OmeZarr withCellCacheConfig( final CellCacheConfig cellCacheConfig )
+	{
+		final OmeZarr copy = new OmeZarr( this );
+		copy.readOptions = readOptions.withCellCacheConfig( cellCacheConfig );
+		return copy;
 	}
 
 	/**
@@ -181,7 +207,9 @@ public class OmeZarr
 	 */
 	public OmeZarr withErrorHandler( final Consumer< String > errorHandler )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.errorHandler = errorHandler;
+		return copy;
 	}
 
 	/**
@@ -196,7 +224,9 @@ public class OmeZarr
 	 */
 	public OmeZarr withSharedQueue( final SharedQueue sharedQueue )
 	{
-		return new OmeZarr( inputUri, context, backend, preferredMaxWidth, errorHandler, openAnywayConfirmation, sharedQueue );
+		final OmeZarr copy = new OmeZarr( this );
+		copy.sharedQueue = sharedQueue;
+		return copy;
 	}
 
 	/**
@@ -242,7 +272,7 @@ public class OmeZarr
 	{
 		if ( cachedContents == null )
 		{
-			final PyramidContents< ? > contents = backend.read( inputUri );
+			final PyramidContents< ? > contents = backend.read( inputUri, readOptions );
 			cachedContents = contents;
 			logDimensions( contents );
 		}
@@ -261,7 +291,7 @@ public class OmeZarr
 	public List< PyramidContents< ? > > readScene()
 	{
 		if ( cachedScene == null )
-			cachedScene = backend.readScene( inputUri );
+			cachedScene = backend.readScene( inputUri, readOptions );
 		return cachedScene;
 	}
 
@@ -602,7 +632,7 @@ public class OmeZarr
 			final URI labelUri = labelImageUri( name );
 			try
 			{
-				labelImages.add( backend.read( labelUri ).withName( name ) );
+				labelImages.add( backend.read( labelUri, readOptions ).withName( name ) );
 				logger.info( "Read label image: {}", labelUri );
 			}
 			catch ( RuntimeException e )

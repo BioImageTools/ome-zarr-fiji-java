@@ -67,8 +67,14 @@ import dev.zarr.zarrjava.store.StoreException;
 import dev.zarr.zarrjava.store.StoreHandle;
 
 import net.imglib2.cache.img.CachedCellImg;
-import net.imglib2.cache.img.ReadOnlyCachedCellImgFactory;
-import net.imglib2.cache.img.ReadOnlyCachedCellImgOptions;
+import net.imglib2.cache.CacheLoader;
+import net.imglib2.cache.LoaderCache;
+import net.imglib2.cache.img.LoadedCellCacheLoader;
+import net.imglib2.img.basictypeaccess.AccessFlags;
+import net.imglib2.img.basictypeaccess.ArrayDataAccessFactory;
+import net.imglib2.img.basictypeaccess.array.ArrayDataAccess;
+import net.imglib2.img.cell.Cell;
+import net.imglib2.img.cell.CellGrid;
 import net.imglib2.realtransform.AffineTransform3D;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
@@ -96,6 +102,7 @@ import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.AbstractPyramidBackend;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
+import ome.zarr.imglib2.CellCacheConfig;
 import ome.zarr.imglib2.ReadOptions;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.metadata.AxisCalibration;
@@ -150,10 +157,12 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	@Override
-	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri, final ReadOptions options )
+	protected < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale( final URI inputUri,
+			final ReadOptions options )
 	{
 		final MultiscaleImage multiscaleImage = openMultiscaleImage( inputUri );
-		return readMultiscale( multiscaleImage, inputUri, MultiscaleTransformV06.read( multiscaleImage, inputUri ), null );
+		return readMultiscale( multiscaleImage, inputUri, MultiscaleTransformV06.read( multiscaleImage, inputUri ), null,
+				options );
 	}
 
 	/**
@@ -163,7 +172,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	 */
 	private static < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscale(
 			final MultiscaleImage multiscaleImage, final URI inputUri, final AffineTransform3D intrinsicTo,
-			final String name )
+			final String name, final ReadOptions options )
 	{
 		final MultiscalesEntry entry = readMultiscalesEntry( multiscaleImage, inputUri );
 
@@ -182,7 +191,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final CachedCellImg< T, ? >[] cachedCellImgs = Cast.unchecked( new CachedCellImg[ numResolutionLevels ] );
 		for ( int level = 0; level < numResolutionLevels; level++ )
 		{
-			cachedCellImgs[ level ] = createCellImg( openLevel( multiscaleImage, level, inputUri ), type );
+			cachedCellImgs[ level ] = createCellImg( openLevel( multiscaleImage, level, inputUri ), type, options );
 		}
 
 		final AxisCalibration[][] axesPerLevel = new AxisCalibration[ numResolutionLevels ][];
@@ -246,7 +255,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		{
 			colors = new ArrayList<>( source.colors.size() );
 			for ( final ImageLabel.Color color : source.colors )
-				colors.add( new Color( color.labelValue, color.rgba == null ? null : color.rgba.stream().mapToInt( Integer::intValue ).toArray() ) );
+				colors.add( new Color( color.labelValue,
+						color.rgba == null ? null : color.rgba.stream().mapToInt( Integer::intValue ).toArray() ) );
 		}
 		List< Property > properties = null;
 		if ( source.properties != null )
@@ -469,7 +479,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	 * @throws NotAMultiscaleImageException if no image of the scene could be placed
 	 */
 	@Override
-	public List< PyramidContents< ? > > readScene( final URI sceneUri )
+	public List< PyramidContents< ? > > readScene( final URI sceneUri, final ReadOptions options )
 	{
 		if ( sceneUri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
@@ -501,7 +511,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		for ( final Map.Entry< String, AffineTransform3D > image : toReference.entrySet() )
 		{
 			final String path = image.getKey();
-			contents.add( readMultiscale( images.get( path ), ZarrUtils.childUri( sceneUri, path ), image.getValue(), path ) );
+			contents.add( readMultiscale( images.get( path ), ZarrUtils.childUri( sceneUri, path ), image.getValue(), path,
+					options ) );
 		}
 		if ( contents.isEmpty() )
 			throw new NotAMultiscaleImageException( "No image of the scene could be placed: " + sceneUri );
@@ -584,7 +595,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			logger.debug( "Parent multiscales at {} does not list child array {}", parentUri, arrayUri );
 			return null;
 		}
-		return buildSingleLevelFromParent( parent, entry, levelIndex, arrayUri );
+		return buildSingleLevelFromParent( parent, entry, levelIndex, arrayUri, options );
 	}
 
 	private static int levelIndexForChild( final MultiscalesEntry entry, final URI arrayUri )
@@ -601,11 +612,12 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	private static < T extends NativeType< T > & RealType< T > > PyramidContents< T > buildSingleLevelFromParent(
-			final MultiscaleImage parent, final MultiscalesEntry entry, final int levelIndex, final URI arrayUri )
+			final MultiscaleImage parent, final MultiscalesEntry entry, final int levelIndex, final URI arrayUri,
+			final ReadOptions options )
 	{
-		final Array arr = openLevel( parent, levelIndex, arrayUri );
-		final T type = typeForZarrDataType( arr.metadata().dataType().getMA2DataType() );
-		final CachedCellImg< T, ? > img = createCellImg( arr, type );
+		final Array array = openLevel( parent, levelIndex, arrayUri );
+		final T type = typeForZarrDataType( array.metadata().dataType().getMA2DataType() );
+		final CachedCellImg< T, ? > img = createCellImg( array, type, options );
 
 		final int numDimensions = img.numDimensions();
 		final double[] level0Scales = getLevel0Scales( entry, numDimensions );
@@ -645,12 +657,12 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		}
 		if ( !( node instanceof Array ) ) // a group, e.g. labels/
 			throw new NotAMultiscaleImageException( arrayUri.toString() );
-		final Array arr = ( Array ) node;
-		final String[] names = dimensionNames( arr );
+		final Array array = ( Array ) node;
+		final String[] names = dimensionNames( array );
 		if ( names.length == 0 )
 			return null;
-		final T type = typeForZarrDataType( arr.metadata().dataType().getMA2DataType() );
-		final CachedCellImg< T, ? > img = createCellImg( arr, type );
+		final T type = typeForZarrDataType( array.metadata().dataType().getMA2DataType() );
+		final CachedCellImg< T, ? > img = createCellImg( array, type, options );
 		final AxisCalibration[] axes = AxisCalibration.createPlaceholderCalibration( names );
 		return PyramidContents.singleLevelWithPlaceholderCalibration( ZarrUtils.lastSegment( arrayUri ), type, img, axes );
 	}
@@ -672,13 +684,20 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		return new String[ 0 ];
 	}
 
-	private static < T extends NativeType< T > & RealType< T > > CachedCellImg< T, ? > createCellImg(
-			final Array arr, final T type )
+	/**
+	 * Builds the cell image the way {@code ReadOnlyCachedCellImgFactory} does, but
+	 * with the {@link CellCacheConfig} of {@code options}, since the factory offers only
+	 * two of them.
+	 */
+	private static < T extends NativeType< T > & RealType< T >, A extends ArrayDataAccess< A > > CachedCellImg< T, A > createCellImg(
+			final Array arr, final T type, final ReadOptions options )
 	{
-		final long[] imgShape = reverseToLong( arr.metadata().shape );
-		final int[] imgChunk = reverseToInt( arr.metadata().chunkShape() );
-		final ReadOnlyCachedCellImgOptions opts = ReadOnlyCachedCellImgOptions.options().cellDimensions( imgChunk );
-		return new ReadOnlyCachedCellImgFactory().create( imgShape, type, new ZarrJavaCellLoader<>( arr ), opts );
+		final CellGrid grid = new CellGrid( reverseToLong( arr.metadata().shape ), reverseToInt( arr.metadata().chunkShape() ) );
+		final Set< AccessFlags > flags = AccessFlags.setOf( AccessFlags.VOLATILE );
+		final A access = ArrayDataAccessFactory.get( type, flags );
+		final CacheLoader< Long, Cell< A > > loader = LoadedCellCacheLoader.get( grid, new ZarrJavaCellLoader<>( arr ), type, flags );
+		final LoaderCache< Long, Cell< A > > cache = options.getCellCacheConfig().createLoaderCache();
+		return new CachedCellImg<>( grid, type, cache.withLoader( loader ), access );
 	}
 
 	// ---------------------------------------------------------------------
