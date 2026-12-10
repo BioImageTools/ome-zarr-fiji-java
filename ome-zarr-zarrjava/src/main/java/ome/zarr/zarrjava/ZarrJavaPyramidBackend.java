@@ -409,7 +409,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			// Every MultiscaleImage zarr-java returns is a Group. The guard only keeps a
 			// future one that is not from failing here.
 			if ( image instanceof Group )
-				checkOmeVersion( omeVersion( ( ( Group ) image ).metadata().attributes() ), uri, options );
+				ensureOmeVersionSupported( omeVersion( ( ( Group ) image ).metadata().attributes() ), uri, options );
 			return image;
 		}
 		catch ( ZarrException | IOException e )
@@ -449,7 +449,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final Object ome = attrs.get( "ome" );
 		if ( ome instanceof Map && ( ( Map< ?, ? > ) ome ).containsKey( "bioformats2raw.layout" ) )
 			throw new MultiImageDatasetException( uri.toString() );
-		checkOmeVersion( omeVersion( attrs ), uri, options );
+		ensureOmeVersionSupported( omeVersion( attrs ), uri, options );
 	}
 
 	/**

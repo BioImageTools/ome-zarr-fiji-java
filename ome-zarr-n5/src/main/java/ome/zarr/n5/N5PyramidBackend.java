@@ -198,7 +198,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		try
 		{
 			reader = openReader( inputUri );
-			checkOmeVersion( readOmeVersion( reader ), inputUri, options );
+			ensureOmeVersionSupported( readOmeVersion( reader ), inputUri, options );
 			metadata = readMetadata( reader, treeNode, inputUri );
 		}
 		catch ( N5Exception e )
@@ -333,7 +333,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		// the reader that backs the returned image is opened separately below and must stay open.
 		try (N5Reader readerForParent = openReader( parentUri ))
 		{
-			checkOmeVersion( readOmeVersion( readerForParent ), parentUri, options );
+			ensureOmeVersionSupported( readOmeVersion( readerForParent ), parentUri, options );
 			final N5TreeNode node = new N5TreeNode( "" );
 			parentMetadata = readMetadataOrNull( readerForParent, node );
 			if ( parentMetadata == null )

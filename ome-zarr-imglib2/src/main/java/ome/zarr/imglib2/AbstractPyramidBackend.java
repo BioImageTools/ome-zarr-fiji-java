@@ -197,17 +197,21 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	protected abstract List< String > readLabelImageNames( URI imageUri, ReadOptions options );
 
 	/**
-	 * Throws an {@link UnsupportedOmeVersionException} when {@code version} is
-	 * not among {@link #supportedOmeVersions()}.
+	 * Refuses a dataset whose declared OME-Zarr version this backend does not
+	 * read. The read then fails, and
+	 * an interactive caller such as Fiji can offer to read it
+	 * {@link ReadOptions#withAnyOmeVersionAccepted() anyway}.
 	 * <p>
-	 * Does nothing for a read {@link ReadOptions#withAnyOmeVersionAccepted() that accepts any version}.
+	 * Passes when the read accepts any version, when the metadata declares no
+	 * version, and when {@link #supportedOmeVersions()} is empty, i.e. the
+	 * backend declares none.
 	 *
-	 * @param version the declared OME-Zarr version, or {@code null} when the
-	 *   metadata declares none, which is not checked
+	 * @param version the declared OME-Zarr version, or {@code null}
 	 * @param uri location of the dataset, for the message
 	 * @param options the options of the read
+	 * @throws UnsupportedOmeVersionException if {@code version} is not among {@link #supportedOmeVersions()}
 	 */
-	protected final void checkOmeVersion( final String version, final URI uri, final ReadOptions options )
+	protected final void ensureOmeVersionSupported( final String version, final URI uri, final ReadOptions options )
 	{
 		final Set< String > supported = supportedOmeVersions();
 		if ( !options.acceptsAnyOmeVersion() && version != null && !supported.isEmpty() && !supported.contains( version ) )
