@@ -108,7 +108,7 @@ public class OpenOmeZarrAsDatasetCommand extends ContextCommand
 				OmeZarrOpeningSettings.loadSettingsFromPreferences( context.getService( PrefService.class ) );
 		return settings.createOmeZarr( uri, context, errorHandler )
 				.withPreferredMaxWidth( null ) // scripts get the full resolution, not the ImageJ preview width
-				.withReadAnywayOffered( false ) // an unsupported OME-Zarr version is an error, macros must not wait for a dialog
+				.withoutAskingToReadAnyway() // macros must not wait for a dialog
 				.readPyramidalDataset();
 	}
 }

@@ -103,7 +103,7 @@ public class OmeZarr
 
 	private final PyramidBackend backend;
 
-	private boolean readAnywayOffered;
+	private boolean askToReadAnyway = true;
 
 	private UnaryOperator< String > backendSuggestion;
 
@@ -168,7 +168,7 @@ public class OmeZarr
 				other.openAnywayConfirmation );
 		sharedQueue = other.sharedQueue;
 		readOptions = other.readOptions;
-		readAnywayOffered = other.readAnywayOffered;
+		askToReadAnyway = other.askToReadAnyway;
 		backendSuggestion = other.backendSuggestion;
 		cachedContents = null;
 	}
@@ -235,18 +235,17 @@ public class OmeZarr
 	}
 
 	/**
-	 * A copy of this that, when the dataset declares an OME-Zarr version the backend
-	 * does not support, asks the user whether to read that dataset anyway, and if so reads it
-	 * {@link ReadOptions#withAnyOmeVersionAccepted() even though it is unsupported}. Without this, the
-	 * unsupported version is reported as an error.
+	 * A copy of this that will report an unsupported OME-Zarr version as an error,
+	 * instead of asking the user whether to read the dataset
+	 * {@link ReadOptions#withAnyOmeVersionAccepted() anyway}. Meant for unattended
+	 * callers, which must not wait for a dialog/answer.
 	 *
-	 * @param readAnywayOffered {@code false} for unattended callers, which must not wait for a dialog
 	 * @return the copy
 	 */
-	public OmeZarr withReadAnywayOffered( final boolean readAnywayOffered )
+	public OmeZarr withoutAskingToReadAnyway()
 	{
 		final OmeZarr copy = new OmeZarr( this );
-		copy.readAnywayOffered = readAnywayOffered;
+		copy.askToReadAnyway = false;
 		return copy;
 	}
 
@@ -487,7 +486,8 @@ public class OmeZarr
 		for ( final PyramidContents< ? > labels : readLabelImages( contents ) )
 		{
 			final String title = contents.name() + "/" + labels.name();
-			final PyramidalDataset labelDataset = new PyramidalDataset( context, labels.withName( title ), matchingLabelLevel( labels, width ) );
+			final PyramidalDataset labelDataset =
+					new PyramidalDataset( context, labels.withName( title ), matchingLabelLevel( labels, width ) );
 			FirstPlanePrefetcher.run( labelDataset );
 			context.getService( UIService.class ).show( labelDataset );
 		}
@@ -717,21 +717,20 @@ public class OmeZarr
 	}
 
 	/**
-	 * Runs {@code imageOpener} again, accepting any OME-Zarr version, if
-	 * {@link #withReadAnywayOffered offered} and the user agrees, and reports the
-	 * unsupported version otherwise.
+	 * Asks the user whether to read the dataset anyway and, if so, runs
+	 * {@code imageOpener} again, accepting any OME-Zarr version. Reports the
+	 * unsupported version as an error {@link #withoutAskingToReadAnyway() without asking}.
 	 *
 	 * @return what {@code imageOpener} returned, or {@code null} if it did not run again
 	 */
 	private < T > T readAnywayOrReport( final UnsupportedOmeVersionException e, final Supplier< T > imageOpener )
 	{
-		if ( !readAnywayOffered )
+		if ( !askToReadAnyway )
 		{
 			showUnsupportedOmeVersion( e );
 			return null;
 		}
-		final boolean readAnyway = readAnywayConfirmed( e );
-		if ( !readAnyway )
+		if ( !readAnywayConfirmed( e ) )
 			return null;
 		readOptions = readOptions.withAnyOmeVersionAccepted();
 		return openPyramidImage( imageOpener );

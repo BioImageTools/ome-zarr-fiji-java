@@ -192,7 +192,6 @@ class OmeZarrOpenActionsTest
 				verify( readers.get( 2 ), times( 1 ) ).showInImageJ();
 				verify( readers.get( 3 ) ).withPreferredMaxWidth( any() );
 				verify( readers.get( 3 ) ).withErrorHandler( any() );
-				verify( readers.get( 3 ) ).withReadAnywayOffered( true );
 				verify( readers.get( 3 ) ).withBackendSuggestion( any() );
 				verifyNoMoreInteractions( readers.get( 3 ) );
 

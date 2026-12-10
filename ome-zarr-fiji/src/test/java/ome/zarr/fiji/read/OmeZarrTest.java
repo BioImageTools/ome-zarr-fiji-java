@@ -208,7 +208,7 @@ class OmeZarrTest
 
 	/**
 	 * A dataset declaring an OME-Zarr version the backend does not support:
-	 * without the offer it is reported as an error, with it the user is asked,
+	 * without asking, it is reported as an error. Otherwise the user is asked:
 	 * declining reads nothing and is no error, and accepting reads it whatever
 	 * version it declares.
 	 * <p>
@@ -225,29 +225,30 @@ class OmeZarrTest
 		{
 			AtomicReference< String > capturedError = new AtomicReference<>();
 			AtomicReference< String > shownMessage = new AtomicReference<>();
-			// the default is to not offer to read anyway. the possible positive answer of the user is however already in the lambda.
-			OmeZarr notOffering = new OmeZarr( v06.toUri(), context, backend, null, capturedError::set, message -> {
+			// The user would agree, but is not asked.
+			OmeZarr accepting = new OmeZarr( v06.toUri(), context, backend, null, capturedError::set, message -> {
 				shownMessage.set( message );
 				return true;
 			} );
+			OmeZarr notAsking = accepting.withoutAskingToReadAnyway();
 
-			assertNull( notOffering.readPyramidalDataset() );
-			assertNull( shownMessage.get(), "Without the offer, the user must not be asked" );
+			assertNull( notAsking.readPyramidalDataset() );
+			assertNull( shownMessage.get(), "The user must not be asked" );
 			assertTrue( capturedError.get().contains( "OME-Zarr 0.6" ), "Unexpected error: " + capturedError.get() );
 
 			capturedError.set( null );
-			// The offer is made, but the user declines, so nothing is read and no error is reported.
+			// The user is asked, but declines, so nothing is read and no error is reported.
 			OmeZarr declining = new OmeZarr( v06.toUri(), context, backend, null, capturedError::set, message -> {
 				shownMessage.set( message );
 				return false;
-			} ).withReadAnywayOffered( true );
+			} );
 
 			assertNull( declining.readPyramidalDataset() );
 			assertNull( capturedError.get(), "Declining is a user choice, not an error" );
 			assertTrue( shownMessage.get().contains( "OME-Zarr 0.6" ), "Unexpected question: " + shownMessage.get() );
 
-			// The offer is made, and the user accepts with a positive answer, so the dataset is read whatever version it declares.
-			PyramidalDataset dataset = notOffering.withReadAnywayOffered( true ).readPyramidalDataset();
+			// The user is asked and accepts, so the dataset is read whatever version it declares.
+			PyramidalDataset dataset = accepting.readPyramidalDataset();
 			assertNotNull( dataset, "Accepting must read the dataset" );
 			assertEquals( 2, dataset.getPyramidContents().numResolutionLevels() );
 		}

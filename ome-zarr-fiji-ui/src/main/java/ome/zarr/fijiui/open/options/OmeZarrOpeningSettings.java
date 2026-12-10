@@ -206,7 +206,7 @@ public class OmeZarrOpeningSettings
 	 * Shows no dialog itself. Interactive callers should check {@link #isConfiguredBackendAvailable()} and tell
 	 * the user about a fallback backend themselves. The returned {@link OmeZarr} asks before reading a dataset
 	 * whose OME-Zarr version the backend does not support. Unattended callers turn that off with
-	 * {@link OmeZarr#withReadAnywayOffered withReadAnywayOffered( false )}.
+	 * {@link OmeZarr#withoutAskingToReadAnyway()}.
 	 *
 	 * @param uri the OME-Zarr location to read
 	 * @param context the SciJava context used for display and services
@@ -216,7 +216,6 @@ public class OmeZarrOpeningSettings
 	public OmeZarr createOmeZarr( final URI uri, final Context context, final Consumer< String > errorHandler )
 	{
 		return new OmeZarr( uri, context, backend.create( awsProfile ) )
-				.withReadAnywayOffered( true )
 				.withBackendSuggestion( version -> {
 					final OmeZarrBackend alternative = backend.findAlternativeForOmeVersion( version );
 					return alternative == null ? null : alternative.getDescription();
