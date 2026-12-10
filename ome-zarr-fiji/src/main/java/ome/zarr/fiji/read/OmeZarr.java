@@ -657,11 +657,11 @@ public class OmeZarr
 		}
 		catch ( MultiImageDatasetException e )
 		{
-			showMultiImageNotSupported( e );
+			showMultiImageNotSupportedError( e );
 		}
 		catch ( SingleArrayAxesUnknownException e )
 		{
-			showSingleArrayAxesUnknown( e );
+			showSingleArrayAxesUnknownError( e );
 		}
 		catch ( UnsupportedOmeVersionException e )
 		{
@@ -677,15 +677,15 @@ public class OmeZarr
 		}
 		catch ( AwsProfileNotFoundException e )
 		{
-			showAwsProfileNotFound( e );
+			showAwsProfileNotFoundError( e );
 		}
 		catch ( ReaderLibraryUnavailableException e )
 		{
-			showReaderLibraryUnavailable( e );
+			showReaderLibraryUnavailableError( e );
 		}
 		catch ( ZipArchiveUnsupportedException e )
 		{
-			showZipArchiveUnsupported( e );
+			showZipArchiveUnsupportedError( e );
 		}
 		catch ( StoreAccessException e )
 		{
@@ -702,13 +702,13 @@ public class OmeZarr
 		return null;
 	}
 
-	private void showMultiImageNotSupported( final MultiImageDatasetException e )
+	private void showMultiImageNotSupportedError( final MultiImageDatasetException e )
 	{
 		errorHandler.accept( e.getMessage() );
 		logger.info( e.getMessage() );
 	}
 
-	private void showSingleArrayAxesUnknown( final SingleArrayAxesUnknownException e )
+	private void showSingleArrayAxesUnknownError( final SingleArrayAxesUnknownException e )
 	{
 		errorHandler.accept( "Could not determine the axes of the single OME-Zarr array at: " + inputUri + "\n\r\n"
 				+ "The array declares no axis names of its own and no parent multiscales metadata listing it could be read."
@@ -727,7 +727,7 @@ public class OmeZarr
 	{
 		if ( !askToReadAnyway )
 		{
-			showUnsupportedOmeVersion( e );
+			showUnsupportedOmeVersionError( e );
 			return null;
 		}
 		if ( !readAnywayConfirmed( e ) )
@@ -756,7 +756,7 @@ public class OmeZarr
 						+ "Plugins > OME-Zarr > Settings > Opening Behavior Settings.\n\r\n" );
 	}
 
-	private void showUnsupportedOmeVersion( final UnsupportedOmeVersionException e )
+	private void showUnsupportedOmeVersionError( final UnsupportedOmeVersionException e )
 	{
 		errorHandler.accept( buildUnsupportedOmeVersionMessage( e ) + "It was not opened." );
 		logger.info( "Cannot open {} with the {} backend: OME-Zarr version {} is unsupported",
@@ -781,7 +781,7 @@ public class OmeZarr
 		logger.warn( "Cannot open {}: the AWS SDK is not on the classpath ({})", inputUri, cause );
 	}
 
-	private void showAwsProfileNotFound( final AwsProfileNotFoundException e )
+	private void showAwsProfileNotFoundError( final AwsProfileNotFoundException e )
 	{
 		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
 				+ "The selected AWS profile '" + e.getProfile() + "' is not defined in ~/.aws/config or ~/.aws/credentials "
@@ -791,7 +791,7 @@ public class OmeZarr
 		logger.warn( "Cannot open {}: AWS profile '{}' is not defined", inputUri, e.getProfile() );
 	}
 
-	private void showReaderLibraryUnavailable( final ReaderLibraryUnavailableException e )
+	private void showReaderLibraryUnavailableError( final ReaderLibraryUnavailableException e )
 	{
 		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
 				+ "The selected backend (" + backend.getName() + ") needs a class that its library "
@@ -807,7 +807,7 @@ public class OmeZarr
 				inputUri, backend.getName(), e.getMissingClass() );
 	}
 
-	private void showZipArchiveUnsupported( final ZipArchiveUnsupportedException e )
+	private void showZipArchiveUnsupportedError( final ZipArchiveUnsupportedException e )
 	{
 		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
 				+ "This is a zipped OME-Zarr archive (.ozx), which the " + e.getBackendName()
