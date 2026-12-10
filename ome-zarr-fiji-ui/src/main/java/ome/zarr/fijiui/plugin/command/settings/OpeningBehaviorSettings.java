@@ -34,6 +34,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.scijava.ItemVisibility;
@@ -111,10 +112,10 @@ public class OpeningBehaviorSettings extends DynamicCommand
 	@Parameter( visibility = ItemVisibility.MESSAGE, required = false, persist = false )
 	private String readerBackendInfo = "<html>"
 			+ "<body width=" + WIDTH + "cm align=left>"
-			+ "N5 supports OME-Zarr v0.3 (Zarr v2) - v0.5 (Zarr v3). <i>Fiji latest only</i><br>"
-			+ "zarr-java supports OME-Zarr v0.4 (Zarr v2) - v0.5 (Zarr v3)."
-			+ ( OmeZarrBackend.ZARR_JAVA.isAvailable() ? ""
-					: "<br><b>zarr-java is not installed.</b> To use it, enable the OME-Zarr update site under "
+			+ "N5 supports OME-Zarr " + omeVersions( OmeZarrBackend.N5 ) + ".<br>"
+			+ ( OmeZarrBackend.ZARR_JAVA.isAvailable()
+					? "zarr-java supports OME-Zarr " + omeVersions( OmeZarrBackend.ZARR_JAVA ) + "."
+					: "<b>zarr-java is not installed.</b> To use it, enable the OME-Zarr update site under "
 							+ "Help &gt; Update... &gt; Manage Update Sites." )
 			+ "</body>"
 			+ "</html>";
@@ -214,5 +215,11 @@ public class OpeningBehaviorSettings extends DynamicCommand
 	static List< String > backendDescriptions( final OmeZarrBackend[] values )
 	{
 		return Arrays.stream( values ).map( OmeZarrBackend::getDescription ).collect( Collectors.toList() );
+	}
+
+	/** The OME-Zarr versions {@code backend} reads, e.g. "0.4, 0.5, 0.6". */
+	private static String omeVersions( final OmeZarrBackend backend )
+	{
+		return String.join( ", ", new TreeSet<>( backend.create().supportedOmeVersions() ) );
 	}
 }
