@@ -270,7 +270,7 @@ public interface PyramidBackendTestBase
 	 * all. Both copies are otherwise a v0.5 dataset, which is why they read.
 	 */
 	@Test
-	default void unsupportedOmeVersionIsRefusedUnlessUnchecked( @TempDir final Path tempDir )
+	default void unsupportedOmeVersionIsRefusedUnlessAnyAccepted( @TempDir final Path tempDir )
 			throws URISyntaxException, IOException
 	{
 		final String pyramid = "ome/zarr/testdata/pyramid_testing/pyramid_v5.zarr";
@@ -287,7 +287,7 @@ public interface PyramidBackendTestBase
 
 		assertThrows( UnsupportedOmeVersionException.class, () -> backend.read( v07.resolve( "1" ).toUri() ) );
 
-		assertEquals( 3, backend.read( v06.toUri(), new ReadOptions().withoutOmeVersionCheck() ).numResolutionLevels() );
+		assertEquals( 3, backend.read( v06.toUri(), new ReadOptions().withAnyOmeVersionAccepted() ).numResolutionLevels() );
 	}
 
 	/**

@@ -200,7 +200,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * Throws an {@link UnsupportedOmeVersionException} when {@code version} is
 	 * not among {@link #supportedOmeVersions()}.
 	 * <p>
-	 * Does nothing for a read {@link ReadOptions#withoutOmeVersionCheck() without the check}.
+	 * Does nothing for a read {@link ReadOptions#withAnyOmeVersionAccepted() that accepts any version}.
 	 *
 	 * @param version the declared OME-Zarr version, or {@code null} when the
 	 *   metadata declares none, which is not checked
@@ -210,7 +210,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	protected final void checkOmeVersion( final String version, final URI uri, final ReadOptions options )
 	{
 		final Set< String > supported = supportedOmeVersions();
-		if ( options.isOmeVersionChecked() && version != null && !supported.isEmpty() && !supported.contains( version ) )
+		if ( !options.acceptsAnyOmeVersion() && version != null && !supported.isEmpty() && !supported.contains( version ) )
 			throw new UnsupportedOmeVersionException( uri.toString(), version, getName(), supported );
 	}
 

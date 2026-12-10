@@ -209,11 +209,11 @@ class OmeZarrTest
 	/**
 	 * A dataset declaring an OME-Zarr version the backend does not support:
 	 * without the offer it is reported as an error, with it the user is asked,
-	 * declining reads nothing and is no error, and accepting reads it without the
-	 * version check.
+	 * declining reads nothing and is no error, and accepting reads it whatever
+	 * version it declares.
 	 * <p>
 	 * N5 only: zarr-java reads 0.6, and cannot parse a version it does not know
-	 * even without the check.
+	 * even when any version is accepted.
 	 */
 	@Test
 	void unsupportedOmeVersionIsReadOnlyIfTheUserAgrees( @TempDir Path tempDir ) throws Exception
@@ -246,7 +246,7 @@ class OmeZarrTest
 			assertNull( capturedError.get(), "Declining is a user choice, not an error" );
 			assertTrue( shownMessage.get().contains( "OME-Zarr 0.6" ), "Unexpected question: " + shownMessage.get() );
 
-			// The offer is made, and the user accepts with a positive answer, so the dataset is read without the version check.
+			// The offer is made, and the user accepts with a positive answer, so the dataset is read whatever version it declares.
 			PyramidalDataset dataset = notOffering.withReadAnywayOffered( true ).readPyramidalDataset();
 			assertNotNull( dataset, "Accepting must read the dataset" );
 			assertEquals( 2, dataset.getPyramidContents().numResolutionLevels() );

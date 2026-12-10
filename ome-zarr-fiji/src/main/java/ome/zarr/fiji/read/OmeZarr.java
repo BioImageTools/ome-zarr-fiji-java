@@ -237,7 +237,7 @@ public class OmeZarr
 	/**
 	 * A copy of this that, when the dataset declares an OME-Zarr version the backend
 	 * does not support, asks the user whether to read that dataset anyway, and if so reads it
-	 * {@link ReadOptions#withoutOmeVersionCheck() without the check}. Without this, the
+	 * {@link ReadOptions#withAnyOmeVersionAccepted() even though it is unsupported}. Without this, the
 	 * unsupported version is reported as an error.
 	 *
 	 * @param readAnywayOffered {@code false} for unattended callers, which must not wait for a dialog
@@ -717,7 +717,7 @@ public class OmeZarr
 	}
 
 	/**
-	 * Runs {@code imageOpener} again without the OME-Zarr version check if
+	 * Runs {@code imageOpener} again, accepting any OME-Zarr version, if
 	 * {@link #withReadAnywayOffered offered} and the user agrees, and reports the
 	 * unsupported version otherwise.
 	 *
@@ -733,7 +733,7 @@ public class OmeZarr
 		final boolean readAnyway = readAnywayConfirmed( e );
 		if ( !readAnyway )
 			return null;
-		readOptions = readOptions.withoutOmeVersionCheck();
+		readOptions = readOptions.withAnyOmeVersionAccepted();
 		return openPyramidImage( imageOpener );
 	}
 

@@ -39,18 +39,18 @@ public final class ReadOptions
 {
 	private final CellCacheConfig cellCacheConfig;
 
-	private final boolean omeVersionChecked;
+	private final boolean anyOmeVersionAccepted;
 
 	/** Reads the way {@link PyramidBackend#read(java.net.URI)} does. */
 	public ReadOptions()
 	{
-		this( CellCacheConfig.softRef(), true );
+		this( CellCacheConfig.softRef(), false );
 	}
 
-	private ReadOptions( final CellCacheConfig cellCacheConfig, final boolean omeVersionChecked )
+	private ReadOptions( final CellCacheConfig cellCacheConfig, final boolean anyOmeVersionAccepted )
 	{
 		this.cellCacheConfig = cellCacheConfig;
-		this.omeVersionChecked = omeVersionChecked;
+		this.anyOmeVersionAccepted = anyOmeVersionAccepted;
 	}
 
 	/**
@@ -61,7 +61,7 @@ public final class ReadOptions
 	 */
 	public ReadOptions withCellCacheConfig( final CellCacheConfig cellCacheConfig )
 	{
-		return new ReadOptions( Objects.requireNonNull( cellCacheConfig ), omeVersionChecked );
+		return new ReadOptions( Objects.requireNonNull( cellCacheConfig ), anyOmeVersionAccepted );
 	}
 
 	/**
@@ -78,16 +78,16 @@ public final class ReadOptions
 	 *
 	 * @return a copy that reads whatever OME-Zarr version a dataset declares
 	 */
-	public ReadOptions withoutOmeVersionCheck()
+	public ReadOptions withAnyOmeVersionAccepted()
 	{
-		return new ReadOptions( cellCacheConfig, false );
+		return new ReadOptions( cellCacheConfig, true );
 	}
 
 	/**
-	 * @return whether an unsupported OME-Zarr version is refused, see {@link #withoutOmeVersionCheck()}
+	 * @return whether a dataset is read whatever OME-Zarr version it declares, see {@link #withAnyOmeVersionAccepted()}
 	 */
-	public boolean isOmeVersionChecked()
+	public boolean acceptsAnyOmeVersion()
 	{
-		return omeVersionChecked;
+		return anyOmeVersionAccepted;
 	}
 }
