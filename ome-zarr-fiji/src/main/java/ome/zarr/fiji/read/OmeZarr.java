@@ -739,14 +739,14 @@ public class OmeZarr
 
 	private boolean readAnywayConfirmed( final UnsupportedOmeVersionException e )
 	{
-		final boolean readAnyway = openAnywayConfirmation.test( unsupportedOmeVersionMessage( e )
+		final boolean readAnyway = openAnywayConfirmation.test( buildUnsupportedOmeVersionMessage( e )
 				+ "Do you want to try reading the dataset anyway? It may be read wrongly." );
 		logger.info( "{} declares OME-Zarr version {}, which the {} backend does not support. Reading it anyway: {}.",
 				inputUri, e.getVersion(), e.getBackendName(), readAnyway );
 		return readAnyway;
 	}
 
-	private String unsupportedOmeVersionMessage( final UnsupportedOmeVersionException e )
+	private String buildUnsupportedOmeVersionMessage( final UnsupportedOmeVersionException e )
 	{
 		final String suggested = backendSuggestion == null ? null : backendSuggestion.apply( e.getVersion() );
 		return "This dataset is OME-Zarr " + e.getVersion() + ".\n\r\n"
@@ -759,7 +759,7 @@ public class OmeZarr
 
 	private void showUnsupportedOmeVersion( final UnsupportedOmeVersionException e )
 	{
-		errorHandler.accept( unsupportedOmeVersionMessage( e ) + "It was not opened." );
+		errorHandler.accept( buildUnsupportedOmeVersionMessage( e ) + "It was not opened." );
 		logger.info( "Cannot open {} with the {} backend: OME-Zarr version {} is unsupported",
 				inputUri, e.getBackendName(), e.getVersion() );
 	}
