@@ -108,13 +108,18 @@ public enum OmeZarrBackend
 	 * when this one does not.
 	 *
 	 * @param omeVersion the OME-Zarr version a dataset declares
-	 * @return the description of the first such backend, or {@code null} if there is none
+	 * @return the first such backend, or {@code null} if there is none
 	 */
-	String otherSupporting( final String omeVersion )
+	OmeZarrBackend findAlternativeForOmeVersion( final String omeVersion )
 	{
 		for ( final OmeZarrBackend other : values() )
-			if ( other != effective() && other.isAvailable() && other.create().supportedOmeVersions().contains( omeVersion ) )
-				return other.getDescription();
+		{
+			// not the backend that refused it, and not one that is not installed
+			if ( other == effective() || !other.isAvailable() )
+				continue;
+			if ( other.create().supportedOmeVersions().contains( omeVersion ) )
+				return other;
+		}
 		return null;
 	}
 

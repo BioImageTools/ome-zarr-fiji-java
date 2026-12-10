@@ -129,7 +129,7 @@ class ZarrJavaMissingTest
 	@Test
 	void missingZarrJavaIsNotRecommended()
 	{
-		assertNull( OmeZarrBackend.N5.otherSupporting( "0.4" ) );
+		assertNull( OmeZarrBackend.N5.findAlternativeForOmeVersion( "0.4" ) );
 	}
 
 	/** The settings dialog offers only N5, preselects it, and points to the update site. */

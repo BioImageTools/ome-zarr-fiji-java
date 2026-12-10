@@ -62,10 +62,10 @@ class OmeZarrOpeningSettingsTest
 	@Test
 	void otherBackendIsRecommendedOnlyIfItReadsTheVersion()
 	{
-		assertEquals( "zarr-java", OmeZarrBackend.N5.otherSupporting( "0.4" ) );
-		assertEquals( "N5", OmeZarrBackend.ZARR_JAVA.otherSupporting( "0.3" ) );
-		assertNull( OmeZarrBackend.N5.otherSupporting( "0.3" ) );
-		assertNull( OmeZarrBackend.N5.otherSupporting( "0.7" ) );
+		assertEquals( OmeZarrBackend.ZARR_JAVA, OmeZarrBackend.N5.findAlternativeForOmeVersion( "0.4" ) );
+		assertEquals( OmeZarrBackend.N5, OmeZarrBackend.ZARR_JAVA.findAlternativeForOmeVersion( "0.3" ) );
+		assertNull( OmeZarrBackend.N5.findAlternativeForOmeVersion( "0.3" ) );
+		assertNull( OmeZarrBackend.N5.findAlternativeForOmeVersion( "0.7" ) );
 	}
 
 	@Test

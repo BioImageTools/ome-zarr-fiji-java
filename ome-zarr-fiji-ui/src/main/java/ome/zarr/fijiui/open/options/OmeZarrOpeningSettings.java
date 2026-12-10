@@ -217,7 +217,10 @@ public class OmeZarrOpeningSettings
 	{
 		return new OmeZarr( uri, context, backend.create( awsProfile ) )
 				.withReadAnywayOffered( true )
-				.withBackendSuggestion( backend::otherSupporting )
+				.withBackendSuggestion( version -> {
+					final OmeZarrBackend alternative = backend.findAlternativeForOmeVersion( version );
+					return alternative == null ? null : alternative.getDescription();
+				} )
 				.withPreferredMaxWidth( preferredMaxWidth )
 				.withErrorHandler( errorHandler );
 	}
