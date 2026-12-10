@@ -213,9 +213,14 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 */
 	protected final void ensureOmeVersionSupported( final String version, final URI uri, final ReadOptions options )
 	{
+		// nothing to check
+		if ( options.acceptsAnyOmeVersion() || version == null )
+			return;
+		// nothing to refuse
 		final Set< String > supported = supportedOmeVersions();
-		if ( !options.acceptsAnyOmeVersion() && version != null && !supported.isEmpty() && !supported.contains( version ) )
-			throw new UnsupportedOmeVersionException( uri.toString(), version, getName(), supported );
+		if ( supported.isEmpty() || supported.contains( version ) )
+			return;
+		throw new UnsupportedOmeVersionException( uri.toString(), version, getName(), supported );
 	}
 
 	/**
