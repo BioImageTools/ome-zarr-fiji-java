@@ -293,14 +293,6 @@
 						<breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
 						<ignoreMissingClasses>true</ignoreMissingClasses>
 						<ignoreMissingOldVersion>true</ignoreMissingOldVersion>
-						<excludes>
-							<exclude>ome.zarr.imglib2.ReadOptions#DEFAULT</exclude>
-							<!-- Deliberate break (#207): the label hook gets the image's ReadOptions. Drop once 0.12 is released. -->
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#readLabelImageNames(java.net.URI)</exclude>
-							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#readLabelImageNames(java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
-							<exclude>ome.zarr.n5.N5PyramidBackend#readLabelImageNames(java.net.URI)</exclude>
-							<exclude>ome.zarr.zarrjava.ZarrJavaPyramidBackend#readLabelImageNames(java.net.URI)</exclude>
-						</excludes>
 					</parameter>
 				</configuration>
 			</plugin>
