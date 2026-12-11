@@ -139,6 +139,9 @@
 		<license.excludes>**/zarr.json</license.excludes>
 		<license.trimHeaderLine>true</license.trimHeaderLine>
 
+		<!-- Deploy all modules only after every module has passed, so a failing test cannot leave a half-published release. -->
+		<deployAtEnd>true</deployAtEnd>
+
 		<!-- NB: Parent pom-scijava sets Java 11. We override it here to stay compatible with FIJI stable / Java 8. -->
 		<scijava.jvm.version>8</scijava.jvm.version>
 		<scijava.jvm.build.version>[1.8.0-101,)</scijava.jvm.build.version>
