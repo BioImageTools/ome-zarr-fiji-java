@@ -51,6 +51,8 @@ import org.scijava.display.DisplayService;
 
 import org.scijava.convert.ConvertService;
 
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
@@ -70,6 +72,7 @@ import bdv.viewer.render.awt.BufferedImageRenderResult;
 import ij.ImageListener;
 import ij.ImagePlus;
 import ij.WindowManager;
+import ij.gui.ImageWindow;
 import ij.gui.Roi;
 import net.imagej.Dataset;
 import net.imglib2.realtransform.AffineTransform3D;
@@ -562,7 +565,7 @@ class OmeZarrTest
 		}
 	}
 
-	private static void assertImageAndLabelWindowsThenClose( int width )
+	private static void assertImageAndLabelWindowsThenClose( int width ) throws InterruptedException
 	{
 		assertEquals( 2, WindowManager.getImageCount(), "the image and its one label image" );
 		int[] ids = WindowManager.getIDList(); // in the order the windows opened
@@ -570,6 +573,7 @@ class OmeZarrTest
 		ImagePlus image = WindowManager.getImage( ids[ 1 ] );
 		assertTrue( labels.getTitle().startsWith( "raw/labels" ), labels.getTitle() );
 		assertTrue( image.getTitle().startsWith( "raw" ), image.getTitle() );
+		awaitCurrentImage( image );
 		assertSame( image, WindowManager.getCurrentImage(), "the image window is in front" );
 		assertEquals( width, image.getWidth() );
 		assertEquals( width, labels.getWidth() );
@@ -577,14 +581,31 @@ class OmeZarrTest
 		labels.close();
 	}
 
-	/**
-	 * The label image of an image is added to its BigDataViewer window, inactive,
-	 * and shows the colors of its {@code image-label} metadata. In
-	 * {@code label_colors.ome.zarr} (see {@code create_label_colors.py}) the first
-	 * column of spots shares one grey at half alpha, the second has four reds, and
-	 * the third has no colors, so those come from the Glasbey on dark palette. The
-	 * title above each column is one more label, colored like its column.
-	 */
+	private static void awaitCurrentImage( final ImagePlus image ) throws InterruptedException
+	{
+		final CountDownLatch current = new CountDownLatch( 1 );
+		final WindowAdapter listener = new WindowAdapter()
+		{
+			@Override
+			public void windowActivated( final WindowEvent e )
+			{
+				if ( WindowManager.getCurrentImage() == image )
+					current.countDown();
+			}
+		};
+		final ImageWindow window = image.getWindow();
+		window.addWindowListener( listener );
+		try
+		{
+			if ( WindowManager.getCurrentImage() != image )
+				current.await( 10, TimeUnit.SECONDS );
+		}
+		finally
+		{
+			window.removeWindowListener( listener );
+		}
+	}
+
 	@ParameterizedTest
 	@MethodSource( "backends" )
 	void showInBdvColorsLabelImageFromItsMetadata( PyramidBackend backend ) throws Exception
