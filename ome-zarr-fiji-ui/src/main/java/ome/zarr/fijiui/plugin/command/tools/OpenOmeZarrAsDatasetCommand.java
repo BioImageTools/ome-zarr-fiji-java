@@ -108,6 +108,7 @@ public class OpenOmeZarrAsDatasetCommand extends ContextCommand
 				OmeZarrOpeningSettings.loadSettingsFromPreferences( context.getService( PrefService.class ) );
 		return settings.createOmeZarr( uri, context, errorHandler )
 				.withPreferredMaxWidth( null ) // scripts get the full resolution, not the ImageJ preview width
+				.withoutAskingToReadAnyway() // macros must not wait for a dialog
 				.readPyramidalDataset();
 	}
 }

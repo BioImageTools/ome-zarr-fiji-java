@@ -226,7 +226,7 @@ that cannot be read, but does not catch failures while showing one: that is a bu
 **A too-old reader library is reported, not thrown at the console.** A Fiji-Stable installation whose N5 stack predates
 this plugin fails inside the backend with a `NoClassDefFoundError` (e.g. on `OmeNgffMetadataParser`), which is useless
 to a user. `read` therefore catches it and rethrows `ReaderLibraryUnavailableException` (extends `StoreAccessException`,
-exposes the missing class through `getMissingClass()`); `OmeZarr.showReaderLibraryUnavailable` names the backend and
+exposes the missing class through `getMissingClass()`); `OmeZarr.showReaderLibraryUnavailableError` names the backend and
 the missing class and points at Fiji-Latest. The multiscale/single-array fallback lives in a private
 `readMultiscaleOrSingleArray` for exactly this reason: a `NoClassDefFoundError` from `readSingleArray` inside the
 `catch ( NotAMultiscaleImageException )` block would not be caught by that same `try`. The guard only spans `read` —

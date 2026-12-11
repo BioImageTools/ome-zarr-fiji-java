@@ -33,21 +33,24 @@ import java.util.Objects;
 
 /**
  * How {@link PyramidBackend#read(java.net.URI, ReadOptions)} reads an image.
- * Immutable.
+ * Immutable to callers: each {@code with...} method returns a changed copy.
  */
 public final class ReadOptions
 {
-	private final CellCacheConfig cellCacheConfig;
+	private CellCacheConfig cellCacheConfig = CellCacheConfig.softRef();
+
+	private boolean anyOmeVersionAccepted;
 
 	/** Reads the way {@link PyramidBackend#read(java.net.URI)} does. */
 	public ReadOptions()
 	{
-		this( CellCacheConfig.softRef() );
 	}
 
-	private ReadOptions( final CellCacheConfig cellCacheConfig )
+	/** A copy of {@code other} for the {@code with...} methods to change one option of. */
+	private ReadOptions( final ReadOptions other )
 	{
-		this.cellCacheConfig = cellCacheConfig;
+		cellCacheConfig = other.cellCacheConfig;
+		anyOmeVersionAccepted = other.anyOmeVersionAccepted;
 	}
 
 	/**
@@ -58,7 +61,9 @@ public final class ReadOptions
 	 */
 	public ReadOptions withCellCacheConfig( final CellCacheConfig cellCacheConfig )
 	{
-		return new ReadOptions( Objects.requireNonNull( cellCacheConfig ) );
+		final ReadOptions copy = new ReadOptions( this );
+		copy.cellCacheConfig = Objects.requireNonNull( cellCacheConfig );
+		return copy;
 	}
 
 	/**
@@ -67,5 +72,26 @@ public final class ReadOptions
 	public CellCacheConfig getCellCacheConfig()
 	{
 		return cellCacheConfig;
+	}
+
+	/**
+	 * Without this, a backend refuses a dataset whose OME-Zarr version is not among
+	 * its {@link PyramidBackend#supportedOmeVersions()}.
+	 *
+	 * @return a copy that reads whatever OME-Zarr version a dataset declares
+	 */
+	public ReadOptions withAnyOmeVersionAccepted()
+	{
+		final ReadOptions copy = new ReadOptions( this );
+		copy.anyOmeVersionAccepted = true;
+		return copy;
+	}
+
+	/**
+	 * @return whether a dataset is read whatever OME-Zarr version it declares, see {@link #withAnyOmeVersionAccepted()}
+	 */
+	public boolean acceptsAnyOmeVersion()
+	{
+		return anyOmeVersionAccepted;
 	}
 }

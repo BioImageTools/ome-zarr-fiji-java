@@ -49,12 +49,15 @@ import net.imglib2.type.numeric.integer.UnsignedByteType;
 import net.imglib2.util.Intervals;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.scijava.Context;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,6 +68,7 @@ import java.util.stream.Stream;
 import ome.zarr.ZarrTestUtils;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException;
+import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.metadata.AxisCalibration;
 import ome.zarr.imglib2.metadata.ImageLabel;
 import ome.zarr.imglib2.metadata.Omero;
@@ -254,6 +258,36 @@ public interface PyramidBackendTestBase
 		final Cursor< ? > cursor = img.cursor();
 		while ( cursor.hasNext() )
 			cursor.next();
+	}
+
+	/**
+	 * A dataset declaring a version the backend does not support is refused, also
+	 * when only one of its levels is opened, so that the level is not read with a
+	 * calibration of its own instead. A backend built not to check reads it.
+	 * <p>
+	 * The refused copy declares 0.7, which no backend supports. The read copy
+	 * declares 0.6, because zarr-java cannot parse a version it does not know at
+	 * all. Both copies are otherwise a v0.5 dataset, which is why they read.
+	 */
+	@Test
+	default void unsupportedOmeVersionIsRefusedUnlessAnyAccepted( @TempDir final Path tempDir )
+			throws URISyntaxException, IOException
+	{
+		final String pyramid = "ome/zarr/testdata/pyramid_testing/pyramid_v5.zarr";
+		final Path v07 = ZarrTestUtils.copyDatasetDeclaringOmeVersion( pyramid, tempDir.resolve( "v07.zarr" ), "0.7" );
+		final Path v06 = ZarrTestUtils.copyDatasetDeclaringOmeVersion( pyramid, tempDir.resolve( "v06.zarr" ), "0.6" );
+		final PyramidBackend backend = backend();
+
+		final UnsupportedOmeVersionException e = assertThrows( UnsupportedOmeVersionException.class,
+				() -> backend.read( v07.toUri() ) );
+		assertEquals( "0.7", e.getVersion() );
+		assertEquals( backend.getName(), e.getBackendName() );
+		assertEquals( backend.supportedOmeVersions(), e.getSupportedVersions() );
+		assertTrue( e.getMessage().contains( "0.7" ) && e.getMessage().contains( backend.getName() ), e.getMessage() );
+
+		assertThrows( UnsupportedOmeVersionException.class, () -> backend.read( v07.resolve( "1" ).toUri() ) );
+
+		assertEquals( 3, backend.read( v06.toUri(), new ReadOptions().withAnyOmeVersionAccepted() ).numResolutionLevels() );
 	}
 
 	/**

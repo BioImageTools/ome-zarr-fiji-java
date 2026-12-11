@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import com.google.gson.JsonSyntaxException;
 
@@ -68,6 +69,7 @@ import ome.zarr.imglib2.exceptions.ReaderLibraryUnavailableException;
 import ome.zarr.imglib2.util.ZarrUtils;
 import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
+import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
 
 /**
@@ -100,6 +102,10 @@ public class OmeZarr
 	private final Context context;
 
 	private final PyramidBackend backend;
+
+	private boolean askToReadAnyway = true;
+
+	private UnaryOperator< String > backendSuggestion;
 
 	private Integer preferredMaxWidth;
 
@@ -162,6 +168,8 @@ public class OmeZarr
 				other.openAnywayConfirmation );
 		sharedQueue = other.sharedQueue;
 		readOptions = other.readOptions;
+		askToReadAnyway = other.askToReadAnyway;
+		backendSuggestion = other.backendSuggestion;
 		cachedContents = null;
 	}
 
@@ -223,6 +231,38 @@ public class OmeZarr
 	{
 		final OmeZarr copy = new OmeZarr( this );
 		copy.sharedQueue = sharedQueue;
+		return copy;
+	}
+
+	/**
+	 * A copy of this that will report an unsupported OME-Zarr version as an error,
+	 * instead of asking the user whether to read the dataset
+	 * {@link ReadOptions#withAnyOmeVersionAccepted() anyway}. Meant for unattended
+	 * callers, which must not wait for a dialog/answer.
+	 *
+	 * @return the copy
+	 */
+	public OmeZarr withoutAskingToReadAnyway()
+	{
+		final OmeZarr copy = new OmeZarr( this );
+		copy.askToReadAnyway = false;
+		return copy;
+	}
+
+	/**
+	 * A copy of this that, when the dataset declares an OME-Zarr version the backend
+	 * does not support, recommends switching to the backend, which {@code backendSuggestion}
+	 * names.
+	 *
+	 * @param backendSuggestion maps the declared version to the display name of
+	 *   another installed backend that supports it, or to {@code null} if there is
+	 *   none. {@code null} never recommends switching.
+	 * @return the copy
+	 */
+	public OmeZarr withBackendSuggestion( final UnaryOperator< String > backendSuggestion )
+	{
+		final OmeZarr copy = new OmeZarr( this );
+		copy.backendSuggestion = backendSuggestion;
 		return copy;
 	}
 
@@ -446,7 +486,8 @@ public class OmeZarr
 		for ( final PyramidContents< ? > labels : readLabelImages( contents ) )
 		{
 			final String title = contents.name() + "/" + labels.name();
-			final PyramidalDataset labelDataset = new PyramidalDataset( context, labels.withName( title ), matchingLabelLevel( labels, width ) );
+			final PyramidalDataset labelDataset =
+					new PyramidalDataset( context, labels.withName( title ), matchingLabelLevel( labels, width ) );
 			FirstPlanePrefetcher.run( labelDataset );
 			context.getService( UIService.class ).show( labelDataset );
 		}
@@ -616,11 +657,15 @@ public class OmeZarr
 		}
 		catch ( MultiImageDatasetException e )
 		{
-			showMultiImageNotSupported( e );
+			showMultiImageNotSupportedError( e );
 		}
 		catch ( SingleArrayAxesUnknownException e )
 		{
-			showSingleArrayAxesUnknown( e );
+			showSingleArrayAxesUnknownError( e );
+		}
+		catch ( UnsupportedOmeVersionException e )
+		{
+			return readAnywayOrReport( e, imageOpener );
 		}
 		catch ( NotAMultiscaleImageException e )
 		{
@@ -632,15 +677,15 @@ public class OmeZarr
 		}
 		catch ( AwsProfileNotFoundException e )
 		{
-			showAwsProfileNotFound( e );
+			showAwsProfileNotFoundError( e );
 		}
 		catch ( ReaderLibraryUnavailableException e )
 		{
-			showReaderLibraryUnavailable( e );
+			showReaderLibraryUnavailableError( e );
 		}
 		catch ( ZipArchiveUnsupportedException e )
 		{
-			showZipArchiveUnsupported( e );
+			showZipArchiveUnsupportedError( e );
 		}
 		catch ( StoreAccessException e )
 		{
@@ -657,18 +702,65 @@ public class OmeZarr
 		return null;
 	}
 
-	private void showMultiImageNotSupported( final MultiImageDatasetException e )
+	private void showMultiImageNotSupportedError( final MultiImageDatasetException e )
 	{
 		errorHandler.accept( e.getMessage() );
 		logger.info( e.getMessage() );
 	}
 
-	private void showSingleArrayAxesUnknown( final SingleArrayAxesUnknownException e )
+	private void showSingleArrayAxesUnknownError( final SingleArrayAxesUnknownException e )
 	{
 		errorHandler.accept( "Could not determine the axes of the single OME-Zarr array at: " + inputUri + "\n\r\n"
 				+ "The array declares no axis names of its own and no parent multiscales metadata listing it could be read."
 				+ "\n\r\nConsider opening one level higher in the hierarchy instead." );
 		logger.info( "Cannot determine axes of single resolution level at {}: {}", inputUri, e.getMessage() );
+	}
+
+	/**
+	 * Asks the user whether to read the dataset anyway and, if so, runs
+	 * {@code imageOpener} again, accepting any OME-Zarr version. Reports the
+	 * unsupported version as an error {@link #withoutAskingToReadAnyway() without asking}.
+	 *
+	 * @return what {@code imageOpener} returned, or {@code null} if it did not run again
+	 */
+	private < T > T readAnywayOrReport( final UnsupportedOmeVersionException e, final Supplier< T > imageOpener )
+	{
+		if ( !askToReadAnyway )
+		{
+			showUnsupportedOmeVersionError( e );
+			return null;
+		}
+		if ( !readAnywayConfirmed( e ) )
+			return null;
+		readOptions = readOptions.withAnyOmeVersionAccepted();
+		return openPyramidImage( imageOpener );
+	}
+
+	private boolean readAnywayConfirmed( final UnsupportedOmeVersionException e )
+	{
+		final boolean readAnyway = openAnywayConfirmation.test( buildUnsupportedOmeVersionMessage( e )
+				+ "Do you want to try reading the dataset anyway? It may be read wrongly." );
+		logger.info( "{} declares OME-Zarr version {}, which the {} backend does not support. Reading it anyway: {}.",
+				inputUri, e.getVersion(), e.getBackendName(), readAnyway );
+		return readAnyway;
+	}
+
+	private String buildUnsupportedOmeVersionMessage( final UnsupportedOmeVersionException e )
+	{
+		final String suggested = backendSuggestion == null ? null : backendSuggestion.apply( e.getVersion() );
+		return "This dataset is OME-Zarr " + e.getVersion() + ".\n\r\n"
+				+ "Location: " + inputUri + "\n\r\n"
+				+ "The " + e.getBackendName() + " reader backend only supports "
+				+ String.join( ", ", e.getSupportedVersions() ) + ".\n\r\n"
+				+ ( suggested == null ? "" : "The " + suggested + " reader backend supports it. Switch to it under "
+						+ "Plugins > OME-Zarr > Settings > Opening Behavior Settings.\n\r\n" );
+	}
+
+	private void showUnsupportedOmeVersionError( final UnsupportedOmeVersionException e )
+	{
+		errorHandler.accept( buildUnsupportedOmeVersionMessage( e ) + "It was not opened." );
+		logger.info( "Cannot open {} with the {} backend: OME-Zarr version {} is unsupported",
+				inputUri, e.getBackendName(), e.getVersion() );
 	}
 
 	private void showNotAMultiscaleError( final NotAMultiscaleImageException e )
@@ -689,7 +781,7 @@ public class OmeZarr
 		logger.warn( "Cannot open {}: the AWS SDK is not on the classpath ({})", inputUri, cause );
 	}
 
-	private void showAwsProfileNotFound( final AwsProfileNotFoundException e )
+	private void showAwsProfileNotFoundError( final AwsProfileNotFoundException e )
 	{
 		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
 				+ "The selected AWS profile '" + e.getProfile() + "' is not defined in ~/.aws/config or ~/.aws/credentials "
@@ -699,7 +791,7 @@ public class OmeZarr
 		logger.warn( "Cannot open {}: AWS profile '{}' is not defined", inputUri, e.getProfile() );
 	}
 
-	private void showReaderLibraryUnavailable( final ReaderLibraryUnavailableException e )
+	private void showReaderLibraryUnavailableError( final ReaderLibraryUnavailableException e )
 	{
 		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
 				+ "The selected backend (" + backend.getName() + ") needs a class that its library "
@@ -715,7 +807,7 @@ public class OmeZarr
 				inputUri, backend.getName(), e.getMissingClass() );
 	}
 
-	private void showZipArchiveUnsupported( final ZipArchiveUnsupportedException e )
+	private void showZipArchiveUnsupportedError( final ZipArchiveUnsupportedException e )
 	{
 		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
 				+ "This is a zipped OME-Zarr archive (.ozx), which the " + e.getBackendName()

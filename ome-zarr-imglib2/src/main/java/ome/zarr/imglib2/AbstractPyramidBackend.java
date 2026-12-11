@@ -32,6 +32,7 @@ import java.lang.invoke.MethodHandles;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
@@ -42,6 +43,7 @@ import org.slf4j.LoggerFactory;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.ReaderLibraryUnavailableException;
 import ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException;
+import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.s3.exceptions.AwsProfileNotFoundException;
 import ome.zarr.imglib2.s3.AwsProfiles;
 import ome.zarr.imglib2.util.ZarrUtils;
@@ -159,7 +161,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 			// multiscales group. Read it as a one-level pyramid instead.
 			return readSingleArray( inputUri, options );
 		}
-		return contents.withLabelImageNames( labelImageNamesOf( inputUri, contents ) );
+		return contents.withLabelImageNames( labelImageNamesOf( inputUri, contents, options ) );
 	}
 
 	/**
@@ -168,13 +170,14 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * logged and yields no names, since labels must not keep the image from
 	 * opening.
 	 */
-	private List< String > labelImageNamesOf( final URI imageUri, final PyramidContents< ? > contents )
+	private List< String > labelImageNamesOf( final URI imageUri, final PyramidContents< ? > contents,
+			final ReadOptions options )
 	{
 		if ( contents.labelMetadata() != null || ZarrUtils.isOzxArchive( imageUri ) )
 			return Collections.emptyList();
 		try
 		{
-			return readLabelImageNames( imageUri );
+			return readLabelImageNames( imageUri, options );
 		}
 		catch ( RuntimeException e )
 		{
@@ -188,9 +191,37 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * named by the {@code labels} key of its {@code labels/} group.
 	 *
 	 * @param imageUri location of the multiscales group
+	 * @param options the options the image was read with
 	 * @return the names, or an empty list if there is no {@code labels/} group
 	 */
-	protected abstract List< String > readLabelImageNames( URI imageUri );
+	protected abstract List< String > readLabelImageNames( URI imageUri, ReadOptions options );
+
+	/**
+	 * Refuses a dataset whose declared OME-Zarr version this backend does not
+	 * read. The read then fails, and
+	 * an interactive caller such as Fiji can offer to read it
+	 * {@link ReadOptions#withAnyOmeVersionAccepted() anyway}.
+	 * <p>
+	 * Passes when the read accepts any version, when the metadata declares no
+	 * version, and when {@link #supportedOmeVersions()} is empty, i.e. the
+	 * backend declares none.
+	 *
+	 * @param version the declared OME-Zarr version, or {@code null}
+	 * @param uri location of the dataset, for the message
+	 * @param options the options of the read
+	 * @throws UnsupportedOmeVersionException if {@code version} is not among {@link #supportedOmeVersions()}
+	 */
+	protected final void ensureOmeVersionSupported( final String version, final URI uri, final ReadOptions options )
+	{
+		// nothing to check
+		if ( options.acceptsAnyOmeVersion() || version == null )
+			return;
+		// nothing to refuse
+		final Set< String > supported = supportedOmeVersions();
+		if ( supported.isEmpty() || supported.contains( version ) )
+			return;
+		throw new UnsupportedOmeVersionException( uri.toString(), version, getName(), supported );
+	}
 
 	/**
 	 * Reads the multiscales group at {@code inputUri} as a pyramid with one level
@@ -267,6 +298,8 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * @param options how to read it
 	 * @return the level as a one-level pyramid, or {@code null} when the parent is
 	 *   not a readable multiscales group or does not list this array
+	 * @throws UnsupportedOmeVersionException if the parent declares an OME-Zarr
+	 *   version this backend cannot read
 	 */
 	protected abstract < T extends NativeType< T > & RealType< T > > PyramidContents< T > tryReadLevelFromParent(
 			final URI parentUri, final URI arrayUri, final ReadOptions options );
