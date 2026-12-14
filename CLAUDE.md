@@ -43,7 +43,8 @@ multi-resolution visualization.
 **Java baseline: 21.** Fiji-Stable (Java 8) was retired in December 2026 and the Fiji lead recommends that plugins
 target Fiji (formerly Fiji-Latest, Java 21) only, so the root `pom.xml` sets `scijava.jvm.version=21` and the build
 needs a JDK 21. `ome-zarr-java-0.11.3` is the last release built for Java 8. The Java-8 pins of BigDataViewer and
-SCIFIO went with it. Sections below that still name Fiji-Stable describe code written for it.
+SCIFIO went with it, and so did the code that only told Fiji-Stable users what was missing: Fiji ships the AWS SDK v2
+(via `n5-aws-s3`), current N5 jars and `fiji-links`, even without the OME-Zarr update site.
 
 This is a multi-module Maven reactor; commands run at the repo root operate on all modules.
 
@@ -133,22 +134,21 @@ can call `IOService.open(Location)`:
   `s3:` URI left to accept — which is why relaxing `isZarr` for `s3` would not help links at all.
 
 The second one *is* fixable from here: we only ever use `Location.getURI()`, never a `DataHandle`, so a ~15-line
-`LocationResolver` for `s3` returning `URILocation` would do it — both classes live in scijava-common, so no
-scijava-desktop and no Java-8 breakage. **We still won't**: it would fix `open/source` while `open/url` keeps failing,
+`LocationResolver` for `s3` returning `URILocation` would do it — both classes live in scijava-common. **We still won't**: it would fix `open/source` while `open/url` keeps failing,
 and half-working link support is worse for users than a clear "not supported". Revisit when fiji-links itself handles
 non-`java.net` schemes (e.g. falling back to `LocationService.resolve` when `new URL(p)` throws); links then get `s3:`
 for free, with no change here.
 
 **Named AWS profiles** (issue #82) are how private buckets and non-AWS endpoints are reached: credentials stay in
 `~/.aws/*` (no key fields in any dialog, nothing secret in `PrefService`), and the user only picks a profile *name* in
-`S3Settings` — a dialog of its own, since most users never need it and it means nothing on Fiji-Stable, but stored in
+`S3Settings` — a dialog of its own, since most users never need it, but stored in
 `OmeZarrOpeningSettings` next to the backend, so each open reads one settings object. The name travels as a
 constructor argument of the backend (`OmeZarrBackend.create( awsProfile )`), so callers only need
 `PyramidBackend`. A setter on `AbstractPyramidBackend` forced callers onto the abstract class, and a setter on the
 interface would have to throw for every backend that cannot read `s3:` (PR #139 review). Both backends build a fresh
 `S3Client` per open, so a changed profile applies to the next open without a restart.
 `AwsProfiles` (in `ome-zarr-imglib2`) parses the two files itself rather than using the SDK's `ProfileFile`: the dialog
-lists the profiles, and it must not link AWS classes on Fiji-Stable. Do not "simplify" it back to the SDK parser; keep
+lists the profiles, and `AbstractPyramidBackend` checks the chosen one, but `ome-zarr-imglib2` has no AWS dependency. Do not "simplify" it back to the SDK parser; keep
 it agreeing with it instead (the SDK skips profile names outside `[A-Za-z0-9-/.%@_:+]` and merges `region` from both
 files). A chosen profile that has since vanished from the files makes `AbstractPyramidBackend.read` throw
 `AwsProfileNotFoundException`, which `OmeZarr` reports — left to the SDK, it would silently fall back to anonymous
@@ -156,19 +156,12 @@ access on AWS. The remaining SDK wiring (`defaultProfileName` for region and `en
 chain with anonymous fallback) is duplicated in `S3StoreFactory` and `N5PyramidBackend.configureS3`, because no module
 both backends share may depend on the AWS SDK.
 
-An installation without the AWS SDK on the classpath (Fiji-Stable) only notices when the first `s3:` URI is opened —
-see `S3StoreFactory` under `ome-zarr-zarrjava` for the lazy-loading rule and the `S3SupportUnavailableException` it
-throws so the user gets a "get Fiji-Latest" message instead of a linkage stack trace.
-
-**`fiji://` links need no code of ours.** Fiji-Latest ships `sc.fiji:fiji-links` (verified present in a Fiji-Latest
+**`fiji://` links need no code of ours.** Fiji ships `sc.fiji:fiji-links` (verified present in a Fiji
 `jars/` alongside `scijava-desktop` and `scijava-io-http`). Its `OpenLinkHandler` owns the
 `fiji://open/{file,url,source}?p=…` syntax, the OS-level scheme registration, and the URI parsing, and finishes by
 calling `IOService.open(Location)` – which dispatches to whichever `IOPlugin` claims the location, i.e. to
 `OmeZarrIOPlugin`. So `fiji://` links honor the user's chosen `OmeZarrOpener` for free. **Do not add a `LinkHandler`
-plugin
-of our own**: it would need `org.scijava:scijava-desktop` (Java 11 bytecode, breaking the Java-8/Fiji-Stable baseline,
-and its unresolvable plugin *type* string in the annotation index makes `DefaultPluginService` log `"1 exceptions
-occurred during plugin discovery."` on every Fiji-Stable start), and it would compete with `fiji-links` for the same
+plugin of our own**: it would compete with `fiji-links` for the same
 URIs — `HandlerService.getHandler` returns the first match by priority, so which one wins would be arbitrary. See the
 abandoned `add-link-handler` branch and issue #68 / PR #101 for that dead end.
 
@@ -219,15 +212,14 @@ matching the opened image level by width, not by index, since a label pyramid ma
 ImageJ shows them as plain grey values, without the metadata colors. `readLabelImages` logs and skips label images
 that cannot be read, but does not catch failures while showing one: that is a bug and should surface.
 
-**A too-old reader library is reported, not thrown at the console.** A Fiji-Stable installation whose N5 stack predates
-this plugin fails inside the backend with a `NoClassDefFoundError` (e.g. on `OmeNgffMetadataParser`), which is useless
+**A too-old reader library is reported, not thrown at the console.** An installation whose reader library predates
+this plugin, or lacks one of its jars (e.g. a manual install without zarr-java's Blosc codec), fails inside the backend with a `NoClassDefFoundError` (e.g. on `OmeNgffMetadataParser`), which is useless
 to a user. `read` therefore catches it and rethrows `ReaderLibraryUnavailableException` (extends `StoreAccessException`,
 exposes the missing class through `getMissingClass()`); `OmeZarr.showReaderLibraryUnavailableError` names the backend and
-the missing class and points at Fiji-Latest. The multiscale/single-array fallback lives in a private
+the missing class and suggests the other backend or a Fiji update. The multiscale/single-array fallback lives in a private
 `readMultiscaleOrSingleArray` for exactly this reason: a `NoClassDefFoundError` from `readSingleArray` inside the
 `catch ( NotAMultiscaleImageException )` block would not be caught by that same `try`. The guard only spans `read` —
-cell images are lazy, so a class missing solely on the chunk-read path still surfaces later, on a viewer thread. The
-`s3:`-specific `S3SupportUnavailableException` is thrown deeper and converted before it ever reaches this guard.
+cell images are lazy, so a class missing solely on the chunk-read path still surfaces later, on a viewer thread.
 
 `PyramidContents.suggestResolutionLevel(Integer preferredMaxWidth)` returns the `NO_MATCHING_LEVEL` sentinel rather
 than silently falling back when no level is narrow enough; the caller decides (`OmeZarr` offers
@@ -375,18 +367,9 @@ registered) would be the alternative. Java package names stay `ome.zarr.*` throu
   linear types with inline parameters map onto an `AffineTransform3D`; displacements, coordinates, `mapAxis` etc. are
   skipped with a warning so the image still opens in its intrinsic space. v0.6 scenes are not read yet.
 
-  Every AWS SDK reference lives in the package-private `S3StoreFactory` (the AWS SDK arrives transitively via
-  zarr-java), so the SDK is loaded only when an `s3:` URI is actually opened; `file:`/`http(s):` datasets never touch
-  it. Keep `ZarrJavaPyramidBackend` AWS-free — `catch` clauses included: a handler's exception type is resolved when
-  the class is *verified*, not when the handler runs, so `catch ( SdkException e )` there would load AWS classes on
-  every open. Hence `openMultiscaleImage` catches `RuntimeException` and delegates the `instanceof SdkException` test
-  to `S3StoreFactory.isSdkException`, guarded by an `isS3( uri ) &&` short-circuit that keeps every other scheme from
-  resolving that call. The flip side of lazy loading is that an installation without the AWS SDK (Fiji-Stable) only
-  notices on the first `s3:` open: linking `S3StoreFactory` then throws `NoClassDefFoundError`. `createS3Store` catches
-  that and throws `S3SupportUnavailableException` (in `ome-zarr-imglib2`, extends `StoreAccessException`), which
-  `OmeZarr` turns into a "get Fiji-Latest" message plus a one-line warning instead of a linkage stack trace. That
-  exception must be re-thrown ahead of the `catch ( RuntimeException e )` above, or its `isSdkException` call would fail
-  to link too — on exactly the installation the message is about.
+  Until 0.11.3 every AWS SDK reference had to stay in `S3StoreFactory`, loaded only on the first `s3:` open, and an
+  `S3SupportUnavailableException` turned a missing SDK into a "get Fiji-Latest" message. Fiji ships the SDK now, so
+  `ZarrJavaPyramidBackend` catches `SdkException` directly.
 - **`ome-zarr-fiji`** (+`.bdv`, `.ij`, `.read`, `.read.exceptions`, `.open`, `.plugins`, `.util`) – ImageJ/BDV integration and, in
   `.open`, the `OmeZarrOpener` extension point alone – a downstream opener depends on this module, not on `-ui`. It
   ships
