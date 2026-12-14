@@ -67,7 +67,6 @@ import ome.zarr.fiji.read.exceptions.NonExistingResolutionLevelException;
 import ome.zarr.fiji.util.BdvUtils;
 import ome.zarr.imglib2.exceptions.ReaderLibraryUnavailableException;
 import ome.zarr.imglib2.util.ZarrUtils;
-import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.ZipArchiveUnsupportedException;
@@ -671,10 +670,6 @@ public class OmeZarr
 		{
 			showNotAMultiscaleError( e );
 		}
-		catch ( S3SupportUnavailableException e )
-		{
-			showS3SupportUnavailable( e );
-		}
 		catch ( AwsProfileNotFoundException e )
 		{
 			showAwsProfileNotFoundError( e );
@@ -769,16 +764,6 @@ public class OmeZarr
 				+ "The location is not a readable OME-Zarr multiscale image and could not be opened as a single resolution level."
 				+ detailsParagraph( e ) );
 		logger.warn( "Not a multiscale image: {}. Error message: {}", inputUri, e.getMessage() );
-	}
-
-	private void showS3SupportUnavailable( final S3SupportUnavailableException e )
-	{
-		errorHandler.accept( CANNOT_OPEN_MESSAGE_PREFIX + inputUri + "\n\r\n"
-				+ "Reading from s3:// stores needs the AWS SDK, which is not installed here. "
-				+ "It currently ships with Fiji-Latest only.\n\r\n"
-				+ "Please use Fiji-latest instead. Download at https://fiji.sc" );
-		final String cause = String.valueOf( e.getCause() );
-		logger.warn( "Cannot open {}: the AWS SDK is not on the classpath ({})", inputUri, cause );
 	}
 
 	private void showAwsProfileNotFoundError( final AwsProfileNotFoundException e )

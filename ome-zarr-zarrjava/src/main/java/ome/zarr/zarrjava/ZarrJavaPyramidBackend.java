@@ -91,11 +91,12 @@ import net.imglib2.util.Cast;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import software.amazon.awssdk.core.exception.SdkException;
+
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.PyramidLevelAccessException;
-import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.AbstractPyramidBackend;
 import ome.zarr.imglib2.PyramidBackend;
@@ -332,15 +333,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			// Store-level failures. Wrap them in a backend-agnostic exception.
 			throw new StoreAccessException( uri.toString(), e );
 		}
-		catch ( S3SupportUnavailableException e )
+		catch ( SdkException e )
 		{
-			throw e;
-		}
-		catch ( RuntimeException e )
-		{
-			if ( isS3( uri ) && S3StoreFactory.isSdkException( e ) )
-				throw new StoreAccessException( uri.toString(), e );
-			throw e;
+			throw new StoreAccessException( uri.toString(), e );
 		}
 	}
 
@@ -379,20 +374,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		if ( "http".equalsIgnoreCase( scheme ) || "https".equalsIgnoreCase( scheme ) )
 			return new HttpStore( uri.toString() );
 		if ( isS3( uri ) )
-			return createS3Store( uri );
-		throw new IllegalArgumentException( "Unsupported URI scheme '" + scheme + "' for OME-Zarr location: " + uri );
-	}
-
-	private Store createS3Store( final URI uri )
-	{
-		try
-		{
 			return S3StoreFactory.create( uri, getAwsProfile() );
-		}
-		catch ( NoClassDefFoundError e )
-		{
-			throw new S3SupportUnavailableException( uri.toString(), e );
-		}
+		throw new IllegalArgumentException( "Unsupported URI scheme '" + scheme + "' for OME-Zarr location: " + uri );
 	}
 
 	private static boolean isS3( final URI uri )

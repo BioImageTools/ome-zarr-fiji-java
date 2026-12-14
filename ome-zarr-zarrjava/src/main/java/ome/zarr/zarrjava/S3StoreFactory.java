@@ -36,7 +36,6 @@ import dev.zarr.zarrjava.store.Store;
 import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
-import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
@@ -46,9 +45,6 @@ import ome.zarr.imglib2.util.ZarrUtils;
 
 /**
  * Builds the zarr-java {@link S3Store} for an {@code s3:} URI.
- * <p>
- * This is deliberately a class of its own, so the JVM only loads the (large) AWS SDK class graph on the first
- * call to {@link #create}, i.e., only when an {@code s3:} URI is actually opened.
  */
 final class S3StoreFactory
 {
@@ -84,15 +80,5 @@ final class S3StoreFactory
 		final String rawPath = ZarrUtils.stripTrailingSlash( uri ).getPath();
 		final String keyPrefix = rawPath == null ? "" : rawPath.replaceFirst( "^/", "" );
 		return new S3Store( s3, bucket, keyPrefix.isEmpty() ? null : keyPrefix );
-	}
-
-	/**
-	 * Whether {@code t} is a failure raised by the AWS SDK. Lives here rather than
-	 * in {@link ZarrJavaPyramidBackend} because it is an AWS reference like any
-	 * other: callers must reach it only on the {@code s3:} path.
-	 */
-	static boolean isSdkException( final Throwable t )
-	{
-		return t instanceof SdkException;
 	}
 }

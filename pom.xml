@@ -290,6 +290,10 @@
 						<breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
 						<ignoreMissingClasses>true</ignoreMissingClasses>
 						<ignoreMissingOldVersion>true</ignoreMissingOldVersion>
+						<excludes>
+							<!-- Deliberate break: Fiji ships the AWS SDK now. Drop with 0.12. -->
+							<exclude>ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException</exclude>
+						</excludes>
 					</parameter>
 				</configuration>
 			</plugin>
