@@ -53,7 +53,7 @@ import ome.zarr.imglib2.util.ZarrUtils;
  * {@link OmeZarrOpenActions#openWithSettings(URI, org.scijava.Context)}.
  * <p>
  * Besides drag-and-drop, this is also what makes {@code fiji://open/...} links
- * work. Fiji-Latest ships {@code fiji-links}, whose {@code OpenLinkHandler}
+ * work. Fiji ships {@code fiji-links}, whose {@code OpenLinkHandler}
  * parses the link, resolves {@code ?p=} into a {@link Location} and then calls
  * {@code IOService.open(Location)} – which dispatches to whichever
  * {@code IOPlugin} claims that location, i.e., to this one.
