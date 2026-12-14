@@ -787,7 +787,7 @@ public class OmeZarr
 				+ "Plugins > OME-Zarr > Settings > Opening Behavior Settings. "
 				+ "If zarr-java is not offered there, enable the OME-Zarr update site under "
 				+ "Help > Update... > Manage Update Sites.\n"
-				+ "- Use Fiji-latest instead. Download at https://fiji.sc" );
+				+ "- Update Fiji under Help > Update..." );
 		logger.warn( "Cannot open {} with the {} backend: reader library class missing ({})",
 				inputUri, backend.getName(), e.getMissingClass() );
 	}
