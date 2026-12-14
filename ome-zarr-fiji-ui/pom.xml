@@ -161,12 +161,7 @@
 			<groupId>sc.fiji</groupId>
 			<artifactId>fiji</artifactId>
 			<scope>test</scope>
-			<!-- Exclude scijava-desktop here to be able to run tests without a dependency built with target java 11 -->
 			<exclusions>
-				<exclusion>
-					<groupId>org.scijava</groupId>
-					<artifactId>scijava-desktop</artifactId>
-				</exclusion>
 				<!-- xml-apis-ext: maven.scijava.org serves a 0-byte xml-apis-ext-1.3.04.jar (Maven Central has the real
 			     one), which makes the enforcer's BanDuplicateClasses rule fail with "zip file is empty" on CI.
 			     It is unused in the tests and thus can be dropped. -->

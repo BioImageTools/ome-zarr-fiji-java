@@ -150,7 +150,6 @@
 		<n5-zarr.version>2.0.2</n5-zarr.version>
 		<zarr-java.version>0.6.0</zarr-java.version>
 		<jacoco.version>0.8.13</jacoco.version>
-		<zarr.test.addOpens />
 		<zarr.test.addOpensX11 />
 
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -309,7 +308,7 @@
 					<configuration>
 						<forkCount>1</forkCount>
 						<reuseForks>true</reuseForks>
-						<argLine>-Xmx4g -da -Dimagej.legacy.disable=true ${zarr.test.addOpens}
+						<argLine>-Xmx4g -da -Dimagej.legacy.disable=true --add-opens=java.base/java.lang=ALL-UNNAMED
 							${zarr.test.addOpensX11}
 						</argLine>
 					</configuration>
@@ -333,18 +332,8 @@
 
 	<profiles>
 		<profile>
-			<id>open-java-lang</id>
-			<activation>
-				<jdk>[9,)</jdk>
-			</activation>
-			<properties>
-				<zarr.test.addOpens>--add-opens=java.base/java.lang=ALL-UNNAMED</zarr.test.addOpens>
-			</properties>
-		</profile>
-		<profile>
 			<id>open-sun-awt-x11</id>
 			<activation>
-				<jdk>[16,)</jdk>
 				<os>
 					<name>linux</name>
 				</os>
@@ -369,7 +358,7 @@
 						<configuration>
 							<forkCount>1</forkCount>
 							<reuseForks>true</reuseForks>
-							<argLine>@{argLine} -Xmx4g -da ${zarr.test.addOpens} ${zarr.test.addOpensX11}</argLine>
+							<argLine>@{argLine} -Xmx4g -da --add-opens=java.base/java.lang=ALL-UNNAMED ${zarr.test.addOpensX11}</argLine>
 						</configuration>
 					</plugin>
 					<plugin>
