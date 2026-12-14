@@ -328,13 +328,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		{
 			return openMultiscaleImageFromHandle( resolveHandle( uri ), uri, options );
 		}
-		catch ( StoreException e )
+		catch ( StoreException | SdkException e )
 		{
 			// Store-level failures. Wrap them in a backend-agnostic exception.
-			throw new StoreAccessException( uri.toString(), e );
-		}
-		catch ( SdkException e )
-		{
 			throw new StoreAccessException( uri.toString(), e );
 		}
 	}
