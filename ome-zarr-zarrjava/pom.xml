@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		 xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
 	<parent>
@@ -105,6 +106,20 @@
 		<dependency>
 			<groupId>dev.zarr</groupId>
 			<artifactId>zarr-java</artifactId>
+			<!-- Both come in through zarr-java's edu.ucar:cdm-core dependency, but zarr-java uses -->
+			<!-- only cdm-core's ucar.ma2 arrays, which need neither of them. Fiji ships udunits 4.x -->
+			<!-- for imagej-common, and core components must agree on the major version. httpservices -->
+			<!-- (5.6.x for Bio-Formats in Fiji) goes too, because nothing here needs it. -->
+			<exclusions>
+				<exclusion>
+					<groupId>edu.ucar</groupId>
+					<artifactId>udunits</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>edu.ucar</groupId>
+					<artifactId>httpservices</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.slf4j</groupId>
