@@ -34,8 +34,6 @@ import java.net.URI;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -91,11 +89,12 @@ import net.imglib2.util.Cast;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import software.amazon.awssdk.core.exception.SdkException;
+
 import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.PyramidLevelAccessException;
-import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.AbstractPyramidBackend;
 import ome.zarr.imglib2.PyramidBackend;
@@ -119,7 +118,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 
 	/** The versions whose coordinate transformations this backend reads. */
 	private static final Set< String > SUPPORTED_OME_VERSIONS =
-			Collections.unmodifiableSet( new HashSet<>( Arrays.asList( "0.4", "0.5", "0.6" ) ) );
+			Set.of( "0.4", "0.5", "0.6" );
 
 	public ZarrJavaPyramidBackend()
 	{
@@ -235,10 +234,10 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	 */
 	private static ImageLabel imageLabelOf( final MultiscaleImage image )
 	{
-		if ( image instanceof dev.zarr.conventions.ome.v0_5.MultiscaleImage )
-			return ( ( dev.zarr.conventions.ome.v0_5.MultiscaleImage ) image ).getImageLabel();
-		if ( image instanceof dev.zarr.conventions.ome.v0_6.MultiscaleImage )
-			return ( ( dev.zarr.conventions.ome.v0_6.MultiscaleImage ) image ).getImageLabel();
+		if ( image instanceof dev.zarr.conventions.ome.v0_5.MultiscaleImage v05 )
+			return v05.getImageLabel();
+		if ( image instanceof dev.zarr.conventions.ome.v0_6.MultiscaleImage v06 )
+			return v06.getImageLabel();
 		return null;
 	}
 
@@ -327,20 +326,10 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		{
 			return openMultiscaleImageFromHandle( resolveHandle( uri ), uri, options );
 		}
-		catch ( StoreException e )
+		catch ( StoreException | SdkException e )
 		{
 			// Store-level failures. Wrap them in a backend-agnostic exception.
 			throw new StoreAccessException( uri.toString(), e );
-		}
-		catch ( S3SupportUnavailableException e )
-		{
-			throw e;
-		}
-		catch ( RuntimeException e )
-		{
-			if ( isS3( uri ) && S3StoreFactory.isSdkException( e ) )
-				throw new StoreAccessException( uri.toString(), e );
-			throw e;
 		}
 	}
 
@@ -379,20 +368,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		if ( "http".equalsIgnoreCase( scheme ) || "https".equalsIgnoreCase( scheme ) )
 			return new HttpStore( uri.toString() );
 		if ( isS3( uri ) )
-			return createS3Store( uri );
-		throw new IllegalArgumentException( "Unsupported URI scheme '" + scheme + "' for OME-Zarr location: " + uri );
-	}
-
-	private Store createS3Store( final URI uri )
-	{
-		try
-		{
 			return S3StoreFactory.create( uri, getAwsProfile() );
-		}
-		catch ( NoClassDefFoundError e )
-		{
-			throw new S3SupportUnavailableException( uri.toString(), e );
-		}
+		throw new IllegalArgumentException( "Unsupported URI scheme '" + scheme + "' for OME-Zarr location: " + uri );
 	}
 
 	private static boolean isS3( final URI uri )
@@ -408,8 +385,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			final MultiscaleImage image = MultiscaleImage.open( handle );
 			// Every MultiscaleImage zarr-java returns is a Group. The guard only keeps a
 			// future one that is not from failing here.
-			if ( image instanceof Group )
-				ensureOmeVersionSupported( omeVersion( ( ( Group ) image ).metadata().attributes() ), uri, options );
+			if ( image instanceof Group group )
+				ensureOmeVersionSupported( omeVersion( group.metadata().attributes() ), uri, options );
 			return image;
 		}
 		catch ( ZarrException | IOException e )
@@ -465,7 +442,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		if ( ome instanceof Map )
 			holder = ome;
 		else if ( multiscales instanceof List && !( ( List< ? > ) multiscales ).isEmpty() )
-			holder = ( ( List< ? > ) multiscales ).get( 0 );
+			holder = ( ( List< ? > ) multiscales ).getFirst();
 		else
 			return null;
 		final Object version = holder instanceof Map ? ( ( Map< ?, ? > ) holder ).get( "version" ) : null;
@@ -597,9 +574,8 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		{
 			throw new NotAMultiscaleImageException( arrayUri.toString(), e );
 		}
-		if ( !( node instanceof Array ) ) // a group, e.g. labels/
+		if ( !( node instanceof final Array array ) ) // a group, e.g. labels/
 			throw new NotAMultiscaleImageException( arrayUri.toString() );
-		final Array array = ( Array ) node;
 		final String[] names = dimensionNames( array );
 		if ( names.length == 0 )
 			return null;
@@ -617,9 +593,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	private static String[] dimensionNames( final Array arr )
 	{
 		final dev.zarr.zarrjava.core.ArrayMetadata metadata = arr.metadata();
-		if ( metadata instanceof dev.zarr.zarrjava.v3.ArrayMetadata )
+		if ( metadata instanceof dev.zarr.zarrjava.v3.ArrayMetadata v3Metadata )
 		{
-			final String[] names = ( ( dev.zarr.zarrjava.v3.ArrayMetadata ) metadata ).dimensionNames;
+			final String[] names = v3Metadata.dimensionNames;
 			if ( names != null )
 				return reverse( names );
 		}
@@ -798,12 +774,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			return null;
 		for ( final CoordinateTransformation ct : ds.coordinateTransformations )
 		{
-			if ( ct instanceof ScaleCoordinateTransformation )
-			{
-				final ScaleCoordinateTransformation scaleCt = ( ScaleCoordinateTransformation ) ct;
-				if ( scaleCt.scale != null )
-					return toDoubleArray( scaleCt.scale );
-			}
+			if ( ct instanceof ScaleCoordinateTransformation scaleCt && scaleCt.scale != null )
+				return toDoubleArray( scaleCt.scale );
+
 		}
 		return null;
 	}
@@ -826,12 +799,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			return null;
 		for ( final CoordinateTransformation ct : ds.coordinateTransformations )
 		{
-			if ( ct instanceof TranslationCoordinateTransformation )
-			{
-				final TranslationCoordinateTransformation translationCt = ( TranslationCoordinateTransformation ) ct;
-				if ( translationCt.translation != null )
-					return toDoubleArray( translationCt.translation );
-			}
+			if ( ct instanceof TranslationCoordinateTransformation translationCt && translationCt.translation != null )
+				return toDoubleArray( translationCt.translation );
+
 		}
 		return null;
 	}
