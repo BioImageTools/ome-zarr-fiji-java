@@ -46,6 +46,7 @@ import org.slf4j.LoggerFactory;
 
 import ome.zarr.imglib2.exceptions.NotZarrException;
 import ome.zarr.imglib2.exceptions.ZarrAccessException;
+import ome.zarr.imglib2.s3.S3Endpoints;
 
 /**
  * Utility methods for Zarr datasets.
@@ -130,7 +131,9 @@ public class ZarrUtils
 	 *   <li>{@code file:} or no scheme – checks for well-known Zarr metadata
 	 *       files on the local filesystem</li>
 	 *   <li>{@code http:} / {@code https:} – sends HTTP HEAD requests for
-	 *       well-known Zarr metadata files</li>
+	 *       well-known Zarr metadata files. A private S3 bucket, which refuses
+	 *       them, passes without being looked into: the backend reads it with AWS
+	 *       credentials and reports an error if it is not OME-Zarr.</li>
 	 * </ul>
 	 * A zipped archive ({@link #OZX_EXTENSION}) is judged by the archive file
 	 * alone – present as a regular file, or reachable over HTTP – since looking
@@ -193,14 +196,19 @@ public class ZarrUtils
 	 * S3-style stores answer 403 instead of 404 for a missing key: a Zarr v2
 	 * dataset there refuses {@code zarr.json}, but serves {@code .zgroup}.
 	 * <p>
-	 * If no file is found and at least one was refused, the refusal is thrown
+	 * If no file is found and at least one could not be accessed, that error is thrown
 	 * instead of returning {@code false}: whether the location is Zarr is then
-	 * unknown.
+	 * unknown. The exception is an S3 bucket that refuses anonymous access
+	 * ({@link S3Endpoints#isPrivateBucket}): it counts as Zarr, because only
+	 * the backend, reading with AWS credentials, can look into it.
 	 */
 	private static boolean isZarrUrl( final URI baseUri )
 	{
+		if ( S3Endpoints.isKnownPrivateBucket( baseUri ) )
+			return true;
 		final URI base = ensureTrailingSlash( baseUri );
-		ZarrAccessException refusal = null;
+		ZarrAccessException accessError = null;
+		int forbiddenByS3 = 0;
 		for ( final String name : METADATA_FILES )
 		{
 			try
@@ -208,13 +216,27 @@ public class ZarrUtils
 				if ( isHttpAccessible( base.resolve( name ), baseUri ) )
 					return true;
 			}
+			catch ( S3ForbiddenException e )
+			{
+				forbiddenByS3++;
+				accessError = e;
+			}
 			catch ( ZarrAccessException e )
 			{
-				refusal = e;
+				accessError = e;
 			}
 		}
-		if ( refusal != null )
-			throw refusal;
+		if ( accessError != null )
+		{
+			if ( forbiddenByS3 == METADATA_FILES.length )
+			{
+				S3Endpoints.rememberPrivateBucket( baseUri );
+				return true;
+			}
+			if ( accessError.getStatusCode() == HttpURLConnection.HTTP_FORBIDDEN && S3Endpoints.isPrivateBucket( baseUri ) )
+				return true;
+			throw accessError;
+		}
 		return false;
 	}
 
@@ -511,6 +533,10 @@ public class ZarrUtils
 				.collect( Collectors.toList() );
 	}
 
+	/**
+	 * @throws S3ForbiddenException for a 403 that carries {@linkplain S3Endpoints#isS3Response S3 headers}
+	 * @throws ZarrAccessException for any other refusal or failure
+	 */
 	private static boolean isHttpAccessible( final URI uri, final URI location )
 	{
 		HttpURLConnection conn = null;
@@ -525,8 +551,12 @@ public class ZarrUtils
 			if ( code == HttpURLConnection.HTTP_NOT_FOUND )
 				return false;
 			if ( code < 200 || code >= 300 )
-				throw new ZarrAccessException( location, code,
-						couldNotAccess( location, httpRefusal( code, conn.getResponseMessage() ) ), null );
+			{
+				final String message = couldNotAccess( location, httpRefusal( code, conn.getResponseMessage() ) );
+				if ( code == HttpURLConnection.HTTP_FORBIDDEN && S3Endpoints.isS3Response( conn ) )
+					throw new S3ForbiddenException( location, message );
+				throw new ZarrAccessException( location, code, message, null );
+			}
 			final String contentType = conn.getHeaderField( "Content-Type" );
 			return contentType == null || !contentType.toLowerCase().startsWith( "text/html" );
 		}
@@ -555,5 +585,14 @@ public class ZarrUtils
 		if ( code == HttpURLConnection.HTTP_FORBIDDEN )
 			return "The server denied access (HTTP 403 Forbidden).";
 		return "The server answered HTTP " + code + ( responseMessage == null ? "" : " " + responseMessage ) + ".";
+	}
+
+	/** A 403 answered with {@linkplain S3Endpoints#isS3Response S3 headers}, i.e. by an S3 endpoint. */
+	private static final class S3ForbiddenException extends ZarrAccessException
+	{
+		private S3ForbiddenException( final URI uri, final String message )
+		{
+			super( uri, HttpURLConnection.HTTP_FORBIDDEN, message, null );
+		}
 	}
 }

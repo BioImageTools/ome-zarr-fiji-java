@@ -46,6 +46,7 @@ import ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException;
 import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.s3.exceptions.AwsProfileNotFoundException;
 import ome.zarr.imglib2.s3.AwsProfiles;
+import ome.zarr.imglib2.s3.S3Endpoints;
 import ome.zarr.imglib2.util.ZarrUtils;
 
 /**
@@ -134,8 +135,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 		if ( inputUri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
 		// Checked here so that it does not need to be repeated for all backends.
-		if ( awsProfile != null && ZarrUtils.isS3( inputUri )
-				&& !AwsProfiles.names().contains( awsProfile ) )
+		if ( needsMissingAwsProfile( inputUri ) )
 			throw new AwsProfileNotFoundException( inputUri.toString(), awsProfile );
 		try
 		{
@@ -145,6 +145,17 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 		{
 			throw new ReaderLibraryUnavailableException( inputUri.toString(), e );
 		}
+	}
+
+	/**
+	 * Whether {@code uri} would be read with the AWS profile, but the profile is no longer defined.
+	 * The profile is looked up first, so that only a missing one can cost a probe of {@code uri}.
+	 */
+	private boolean needsMissingAwsProfile( final URI uri )
+	{
+		if ( awsProfile == null || AwsProfiles.names().contains( awsProfile ) )
+			return false;
+		return ZarrUtils.isS3( uri ) || S3Endpoints.isPrivateBucket( uri );
 	}
 
 	private < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscaleOrSingleArray(
