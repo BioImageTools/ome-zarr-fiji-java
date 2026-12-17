@@ -46,6 +46,7 @@ import ome.zarr.imglib2.exceptions.SingleArrayAxesUnknownException;
 import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.s3.exceptions.AwsProfileNotFoundException;
 import ome.zarr.imglib2.s3.AwsProfiles;
+import ome.zarr.imglib2.s3.S3Endpoints;
 import ome.zarr.imglib2.util.ZarrUtils;
 
 /**
@@ -134,8 +135,8 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 		if ( inputUri == null )
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
 		// Checked here so that it does not need to be repeated for all backends.
-		if ( awsProfile != null && "s3".equalsIgnoreCase( inputUri.getScheme() )
-				&& !AwsProfiles.names().contains( awsProfile ) )
+		if ( awsProfile != null && !AwsProfiles.names().contains( awsProfile ) && ( "s3".equalsIgnoreCase(
+				inputUri.getScheme() ) || S3Endpoints.isPrivateBucket( inputUri ) ) )
 			throw new AwsProfileNotFoundException( inputUri.toString(), awsProfile );
 		try
 		{
