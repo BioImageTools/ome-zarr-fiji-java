@@ -63,7 +63,7 @@ public class S3Settings extends DynamicCommand
 	private PrefService prefService;
 
 	@SuppressWarnings( "unused" )
-	@Parameter( label = "AWS profile for s3:// locations", description = "A profile from ~/.aws/config or ~/.aws/credentials", initializer = "initAwsProfiles" )
+	@Parameter( label = "AWS profile for S3 locations", description = "A profile from ~/.aws/config or ~/.aws/credentials", initializer = "initAwsProfiles" )
 	private String awsProfile;
 
 	@SuppressWarnings( "all" )
@@ -71,6 +71,7 @@ public class S3Settings extends DynamicCommand
 	private String awsProfileInfo = "<html>"
 			+ "<body width=" + WIDTH + "cm align=left>"
 			+ "Region, endpoint_url and credentials of pasted s3:// locations are taken from this profile in ~/.aws/config and ~/.aws/credentials.<br>"
+			+ "Private buckets opened by an https:// URL use its region and credentials, with the endpoint taken from the URL.<br>"
 			+ "'" + NO_PROFILE_LABEL
 			+ "' uses the profile named by the AWS_PROFILE environment variable, else the 'default' profile, else anonymous access, always with region us-east-1.<br>"
 			+ "Profiles added to these files show up here the next time this dialog is opened."
