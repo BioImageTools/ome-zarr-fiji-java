@@ -73,6 +73,10 @@ onto that window and shows up there as a second source, overlaid on the spots:
       [named AWS profile](#aws-profiles-private-buckets-non-aws-s3-endpoints); region, endpoint and keys then come from it.
     * Without a chosen profile, your ambient AWS credentials are used (environment variables, `~/.aws/credentials`,
       instance profile, etc.), falling back to anonymous access; the region is then always `us-east-1`.
+    * A private S3 bucket can also be opened by its `https://` URL, from every entry point, e.g.
+      `https://s3.example.org/my-bucket/image.ome.zarr` (bucket as first path segment). It is read through S3 with
+      the region and keys of the chosen profile, the endpoint being the URL's host. Public `https://` locations are
+      always read anonymously.
 * Three entry points:
     * Paste with `CTRL` / `CMD` / `SHIFT` + `V` (requires FIJI latest)
     * Paste via menu: Plugins -> OME-Zarr -> Paste OME-Zarr URI
@@ -170,9 +174,10 @@ aws_access_key_id = ...
 aws_secret_access_key = ...
 ```
 
-Then choose `my_profile` as *AWS profile for s3:// locations* in `Plugins > OME-Zarr > Settings > S3 Settings`. The
+Then choose `my_profile` as *AWS profile for S3 locations* in `Plugins > OME-Zarr > Settings > S3 Settings`. The
 list shows every profile defined in these two files.
 The next pasted `s3://` URI uses its `endpoint_url`, `region` and keys without needing a restart of Fiji.
+A private bucket opened by its `https://` URL uses the profile's `region` and keys, with the URL's host as endpoint.
 A profile without `region` uses `us-east-1`.
 A profile without keys falls back to anonymous access. 
 *No profile* uses the profile named by the `AWS_PROFILE` environment variable at Fiji start (e.g.
