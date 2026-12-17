@@ -45,10 +45,11 @@ import ome.zarr.imglib2.s3.AwsProfiles;
 import ome.zarr.imglib2.util.ZarrUtils;
 
 /**
- * Builds the zarr-java {@link S3Store} for an {@code s3:} URI.
+ * Builds the zarr-java {@link S3Store} for an {@code s3:} URI, or for an {@code http(s):} URL of an
+ * S3-compatible endpoint.
  * <p>
  * This is deliberately a class of its own, so the JVM only loads the (large) AWS SDK class graph on the first
- * call to {@link #create}, i.e., only when an {@code s3:} URI is actually opened.
+ * call to {@link #create}, i.e., only when S3 is actually read.
  */
 final class S3StoreFactory
 {
@@ -62,8 +63,9 @@ final class S3StoreFactory
 	 * the default AWS chain and fall back to anonymous access, so public buckets
 	 * work without configuration.
 	 *
-	 * @param uri an {@code s3://bucket/key/prefix} URI; the bucket is its host, the
-	 *   key prefix its path
+	 * @param uri an {@code s3://bucket/key/prefix} URI, the bucket being its host
+	 *   and the key prefix its path, or a path-style {@code https://host/bucket/key/prefix}
+	 *   URL, whose host is the endpoint and wins over an {@code endpoint_url} of the profile
 	 * @param awsProfile the AWS profile to take region, {@code endpoint_url} and
 	 *   credentials from, or {@code null} for the SDK default
 	 */
@@ -79,9 +81,15 @@ final class S3StoreFactory
 		// Makes the client read region and endpoint_url from that profile.
 		if ( awsProfile != null )
 			builder.overrideConfiguration( overrides -> overrides.defaultProfileName( awsProfile ) );
+		URI s3Uri = uri;
+		if ( !ZarrUtils.isS3( uri ) )
+		{
+			builder.endpointOverride( URI.create( uri.getScheme() + "://" + uri.getRawAuthority() ) ).forcePathStyle( true );
+			s3Uri = URI.create( "s3:/" + uri.getRawPath() );
+		}
 		final S3Client s3 = builder.build();
-		final String bucket = uri.getHost();
-		final String rawPath = ZarrUtils.stripTrailingSlash( uri ).getPath();
+		final String bucket = s3Uri.getHost();
+		final String rawPath = ZarrUtils.stripTrailingSlash( s3Uri ).getPath();
 		final String keyPrefix = rawPath == null ? "" : rawPath.replaceFirst( "^/", "" );
 		return new S3Store( s3, bucket, keyPrefix.isEmpty() ? null : keyPrefix );
 	}
@@ -89,7 +97,7 @@ final class S3StoreFactory
 	/**
 	 * Whether {@code t} is a failure raised by the AWS SDK. Lives here rather than
 	 * in {@link ZarrJavaPyramidBackend} because it is an AWS reference like any
-	 * other: callers must reach it only on the {@code s3:} path.
+	 * other: callers must reach it only on a path that may have used S3.
 	 */
 	static boolean isSdkException( final Throwable t )
 	{
