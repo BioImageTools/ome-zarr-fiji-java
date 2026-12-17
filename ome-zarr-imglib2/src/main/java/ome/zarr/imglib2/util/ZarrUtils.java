@@ -177,7 +177,7 @@ public class ZarrUtils
 				throw new NotZarrException( uri, NO_METADATA_FOUND_AT + folder );
 			return;
 		}
-		if ( "http".equalsIgnoreCase( scheme ) || "https".equalsIgnoreCase( scheme ) )
+		if ( isHttp( uri ) )
 		{
 			if ( !isZarrUrl( uri ) )
 				throw new NotZarrException( uri, NO_METADATA_FOUND_AT + uri );
@@ -253,9 +253,18 @@ public class ZarrUtils
 				throw new ZarrAccessException( archiveUri, -1, couldNotAccess( archive, "Permission denied." ), null );
 			return Files.isRegularFile( archive );
 		}
-		if ( "http".equalsIgnoreCase( scheme ) || "https".equalsIgnoreCase( scheme ) )
+		if ( isHttp( archiveUri ) )
 			return isHttpAccessible( archiveUri, archiveUri );
 		return false;
+	}
+
+	/**
+	 * @param uri a location, or {@code null}
+	 * @return whether {@code uri} has the scheme {@code http} or {@code https}
+	 */
+	public static boolean isHttp( final URI uri )
+	{
+		return uri != null && ( "http".equalsIgnoreCase( uri.getScheme() ) || "https".equalsIgnoreCase( uri.getScheme() ) );
 	}
 
 	/**

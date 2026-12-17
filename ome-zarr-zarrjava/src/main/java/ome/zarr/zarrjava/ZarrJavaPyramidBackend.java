@@ -376,7 +376,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final String scheme = uri.getScheme();
 		if ( scheme == null || "file".equalsIgnoreCase( scheme ) )
 			return new FilesystemStore( Paths.get( uri ) );
-		if ( "http".equalsIgnoreCase( scheme ) || "https".equalsIgnoreCase( scheme ) )
+		if ( ZarrUtils.isHttp( uri ) )
 			return new HttpStore( uri.toString() );
 		if ( isS3( uri ) )
 			return createS3Store( uri );
