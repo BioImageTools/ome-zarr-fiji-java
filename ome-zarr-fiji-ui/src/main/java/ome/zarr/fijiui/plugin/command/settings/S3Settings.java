@@ -46,7 +46,7 @@ import ome.zarr.imglib2.s3.AwsProfiles;
 
 /**
  * A FIJI/ImageJ command to choose the AWS profile used for {@code s3://}
- * locations.
+ * locations and for {@code https://} URLs of private S3 buckets.
  */
 @Plugin( type = Command.class, menuPath = "Plugins > OME-Zarr > Settings > S3 Settings", initializer = "init" )
 public class S3Settings extends DynamicCommand

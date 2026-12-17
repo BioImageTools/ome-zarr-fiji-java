@@ -46,7 +46,7 @@ import ome.zarr.fiji.read.OmeZarr;
 /**
  * The user's OME-Zarr opening preferences: which {@link OmeZarrOpener} to use, up
  * to which width to open in ImageJ, which library to read with, and which AWS
- * profile to read {@code s3:} URIs with.
+ * profile to read S3 with.
  * <p>
  * The opener is stored as its plugin name rather than as a fixed set of
  * choices, so a plugin that registers its own {@link OmeZarrOpener} can be selected
@@ -54,7 +54,7 @@ import ome.zarr.fiji.read.OmeZarr;
  * <p>
  * The constructors take the settings that every open needs (opener, preferred
  * width, backend). Settings that only some opens need, currently the AWS
- * profile for {@code s3:} URIs, are set afterwards with a setter.
+ * profile for S3, are set afterwards with a setter.
  */
 public class OmeZarrOpeningSettings
 {
@@ -177,7 +177,8 @@ public class OmeZarrOpeningSettings
 	}
 
 	/**
-	 * Gets the AWS profile used for {@code s3:} URIs.
+	 * Gets the AWS profile used for {@code s3:} URIs and for {@code http(s):} URLs of
+	 * private S3 buckets.
 	 *
 	 * @return a profile name from {@code ~/.aws/config}, or {@code null} for the
 	 *   AWS SDK default ({@code AWS_PROFILE}, else {@code default})
@@ -188,7 +189,8 @@ public class OmeZarrOpeningSettings
 	}
 
 	/**
-	 * Sets the AWS profile used for {@code s3:} URIs.
+	 * Sets the AWS profile used for {@code s3:} URIs and for {@code http(s):} URLs of
+	 * private S3 buckets.
 	 *
 	 * @param awsProfile a profile name; {@code null} or blank for the AWS SDK default
 	 */

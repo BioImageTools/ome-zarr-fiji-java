@@ -81,18 +81,17 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 
 	private final String awsProfile;
 
-	/** A backend that reads {@code s3:} URIs with the AWS SDK default profile. */
+	/** A backend that reads S3 with the AWS SDK default profile. */
 	protected AbstractPyramidBackend()
 	{
 		this( null );
 	}
 
 	/**
-	 * @param awsProfile the AWS profile whose region, {@code endpoint_url} and
-	 *   credentials are used for {@code s3:} URIs: a name from
-	 *   {@link AwsProfiles#names()}, or {@code null} for the AWS SDK default
-	 *   ({@code AWS_PROFILE}, else {@code default}). Only {@code s3:} reads
-	 *   consult it.
+	 * @param awsProfile the AWS profile to read S3 with, a name from {@link AwsProfiles#names()}
+	 *   or {@code null} for the AWS SDK default ({@code AWS_PROFILE}, else {@code default}).
+	 *   Used for {@code s3:} URIs and for {@code http(s):} URLs of buckets that
+	 *   {@linkplain S3Endpoints#isPrivateBucket refuse anonymous access}.
 	 */
 	protected AbstractPyramidBackend( final String awsProfile )
 	{
@@ -100,7 +99,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	}
 
 	/**
-	 * @return the AWS profile for {@code s3:} URIs, or {@code null} for the AWS SDK default
+	 * @return the AWS profile for S3 reads, or {@code null} for the AWS SDK default
 	 */
 	protected String getAwsProfile()
 	{

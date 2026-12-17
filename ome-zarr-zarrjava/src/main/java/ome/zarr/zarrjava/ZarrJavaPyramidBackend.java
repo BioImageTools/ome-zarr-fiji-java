@@ -128,8 +128,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	/**
-	 * @param awsProfile the AWS profile for {@code s3:} URIs, or {@code null} for
-	 *   the AWS SDK default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
+	 * @param awsProfile the AWS profile for {@code s3:} URIs and for {@code http(s):} URLs
+	 *   of S3 endpoints that refuse anonymous access, or {@code null} for the AWS SDK
+	 *   default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
 	 */
 	public ZarrJavaPyramidBackend( final String awsProfile )
 	{
