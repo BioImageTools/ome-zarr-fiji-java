@@ -152,8 +152,9 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	}
 
 	/**
-	 * @param awsProfile the AWS profile for {@code s3:} URIs, or {@code null} for
-	 *   the AWS SDK default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
+	 * @param awsProfile the AWS profile for {@code s3:} URIs and for {@code http(s):} URLs
+	 *   of S3 buckets that refuse anonymous access, or {@code null} for the AWS SDK
+	 *   default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
 	 */
 	public N5PyramidBackend( final String awsProfile )
 	{
