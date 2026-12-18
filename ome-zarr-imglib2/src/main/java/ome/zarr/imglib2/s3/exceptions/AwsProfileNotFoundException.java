@@ -31,7 +31,8 @@ package ome.zarr.imglib2.s3.exceptions;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 
 /**
- * Thrown when an {@code s3:} dataset is to be read with a named AWS profile
+ * Thrown when an {@code s3:} dataset, or a private S3 bucket addressed by an
+ * {@code http(s):} URL, is to be read with a named AWS profile
  * that neither {@code ~/.aws/config} nor {@code ~/.aws/credentials} defines,
  * e.g. because it was removed after the user had chosen it. Raised instead of
  * letting the AWS SDK fall back to anonymous access on AWS, which would only

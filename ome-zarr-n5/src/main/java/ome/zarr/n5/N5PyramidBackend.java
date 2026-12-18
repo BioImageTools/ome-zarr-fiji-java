@@ -84,6 +84,7 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import ome.zarr.imglib2.AbstractPyramidBackend;
 import ome.zarr.imglib2.util.Affine3DUtils;
 import ome.zarr.imglib2.s3.AwsProfiles;
+import ome.zarr.imglib2.s3.S3Endpoints;
 import ome.zarr.imglib2.PyramidBackend;
 import ome.zarr.imglib2.PyramidContents;
 import ome.zarr.imglib2.CellCacheConfig;
@@ -151,8 +152,9 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 	}
 
 	/**
-	 * @param awsProfile the AWS profile for {@code s3:} URIs, or {@code null} for
-	 *   the AWS SDK default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
+	 * @param awsProfile the AWS profile for {@code s3:} URIs and for {@code http(s):} URLs
+	 *   of S3 buckets that refuse anonymous access, or {@code null} for the AWS SDK
+	 *   default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
 	 */
 	public N5PyramidBackend( final String awsProfile )
 	{
@@ -232,7 +234,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 			axesPerLevel[ level.index ] = createAxisCalibrations( level );
 		}
 
-		return PyramidContents.< T >builder()
+		final PyramidContents< T > contents = PyramidContents.< T >builder()
 				.name( name )
 				.type( type )
 				.transforms( transforms )
@@ -241,6 +243,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 				.omero( omero )
 				.labelMetadata( labelMetadata )
 				.build();
+		return addLabelImageNames( inputUri, contents, () -> labelImageNames( reader ) );
 	}
 
 	private N5Reader openReader( final URI uri )
@@ -253,9 +256,23 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 			throw new ZipArchiveUnsupportedException( uri.toString(), NAME );
 
 		final N5Factory factory = new N5Factory();
-		if ( "s3".equalsIgnoreCase( uri.getScheme() ) )
+		if ( usesAwsConfiguration( uri ) )
 			factory.s3Configuration( this::configureS3 );
 		return factory.openReader( uri.toString() );
+	}
+
+	/**
+	 * {@code s3:} URIs always get the S3 configuration, so a named profile supplies region,
+	 * {@code endpoint_url} and keys. An {@code http(s):} URL gets it only with a named profile
+	 * and only if its bucket refuses anonymous access. Otherwise N5 detects S3 on its own, with
+	 * the SDK default credentials, because a profile's keys sent to a public bucket on another
+	 * endpoint make it refuse the request.
+	 */
+	private boolean usesAwsConfiguration( final URI uri )
+	{
+		if ( "s3".equalsIgnoreCase( uri.getScheme() ) )
+			return true;
+		return getAwsProfile() != null && S3Endpoints.isPrivateBucket( uri );
 	}
 
 	/**
@@ -502,20 +519,12 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		return reader.getAttribute( path, underOme ? "ome/" + key : key, JsonElement.class );
 	}
 
-	@Override
-	protected List< String > readLabelImageNames( final URI imageUri, final ReadOptions options )
+	private static List< String > labelImageNames( final N5Reader reader )
 	{
-		try (N5Reader reader = openReader( imageUri ))
-		{
-			if ( !reader.exists( LABELS_GROUP ) )
-				return Collections.emptyList();
-			final String[] names = new Gson().fromJson( readOmeAttribute( reader, LABELS_GROUP, LABELS_KEY ), String[].class );
-			return names == null ? Collections.emptyList() : Arrays.asList( names );
-		}
-		catch ( N5Exception e )
-		{
-			throw new StoreAccessException( imageUri.toString(), e );
-		}
+		if ( !reader.exists( LABELS_GROUP ) )
+			return Collections.emptyList();
+		final String[] names = new Gson().fromJson( readOmeAttribute( reader, LABELS_GROUP, LABELS_KEY ), String[].class );
+		return names == null ? Collections.emptyList() : Arrays.asList( names );
 	}
 
 	// ---------------------------------------------------------------------
