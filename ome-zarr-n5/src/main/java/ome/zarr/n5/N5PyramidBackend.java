@@ -234,7 +234,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 			axesPerLevel[ level.index ] = createAxisCalibrations( level );
 		}
 
-		return PyramidContents.< T >builder()
+		final PyramidContents< T > contents = PyramidContents.< T >builder()
 				.name( name )
 				.type( type )
 				.transforms( transforms )
@@ -243,6 +243,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 				.omero( omero )
 				.labelMetadata( labelMetadata )
 				.build();
+		return addLabelImageNames( inputUri, contents, () -> labelImageNames( reader ) );
 	}
 
 	private N5Reader openReader( final URI uri )
@@ -518,20 +519,12 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 		return reader.getAttribute( path, underOme ? "ome/" + key : key, JsonElement.class );
 	}
 
-	@Override
-	protected List< String > readLabelImageNames( final URI imageUri, final ReadOptions options )
+	private static List< String > labelImageNames( final N5Reader reader )
 	{
-		try (N5Reader reader = openReader( imageUri ))
-		{
-			if ( !reader.exists( LABELS_GROUP ) )
-				return Collections.emptyList();
-			final String[] names = new Gson().fromJson( readOmeAttribute( reader, LABELS_GROUP, LABELS_KEY ), String[].class );
-			return names == null ? Collections.emptyList() : Arrays.asList( names );
-		}
-		catch ( N5Exception e )
-		{
-			throw new StoreAccessException( imageUri.toString(), e );
-		}
+		if ( !reader.exists( LABELS_GROUP ) )
+			return Collections.emptyList();
+		final String[] names = new Gson().fromJson( readOmeAttribute( reader, LABELS_GROUP, LABELS_KEY ), String[].class );
+		return names == null ? Collections.emptyList() : Arrays.asList( names );
 	}
 
 	// ---------------------------------------------------------------------

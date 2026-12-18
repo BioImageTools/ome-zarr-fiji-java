@@ -206,7 +206,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final Omero omero = convertOmero( multiscaleImage.getOmeroMetadata() );
 		final ome.zarr.imglib2.metadata.ImageLabel labelMetadata = convertImageLabel( imageLabelOf( multiscaleImage ) );
 
-		return PyramidContents.< T >builder()
+		final PyramidContents< T > contents = PyramidContents.< T >builder()
 				.name( name )
 				.type( type )
 				.transforms( transforms )
@@ -215,19 +215,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 				.omero( omero )
 				.labelMetadata( labelMetadata )
 				.build();
-	}
-
-	@Override
-	protected List< String > readLabelImageNames( final URI imageUri, final ReadOptions options )
-	{
-		try
-		{
-			return openMultiscaleImage( imageUri, options ).getLabels();
-		}
-		catch ( IOException | ZarrException e )
-		{
-			throw new StoreAccessException( imageUri.toString(), e );
-		}
+		return addLabelImageNames( inputUri, contents, multiscaleImage::getLabels );
 	}
 
 	/**
