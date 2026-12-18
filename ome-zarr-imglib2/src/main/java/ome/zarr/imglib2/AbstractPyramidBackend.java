@@ -30,9 +30,9 @@ package ome.zarr.imglib2;
 
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
 
 import net.imglib2.type.NativeType;
 import net.imglib2.type.numeric.RealType;
@@ -64,10 +64,10 @@ import ome.zarr.imglib2.util.ZarrUtils;
  *   <li>{@link #readMultiscale} – read the node as a multiscales group;</li>
  *   <li>{@link #tryReadLevelFromParent} – read it as one level of its parent
  *       multiscales group;</li>
- *   <li>{@link #tryReadArrayNodeOnly} – read it from its own metadata alone;</li>
- *   <li>{@link #readLabelImageNames} – list the label images of a multiscales
- *       group, which {@link #read} adds to its result.</li>
+ *   <li>{@link #tryReadArrayNodeOnly} – read it from its own metadata alone.</li>
  * </ul>
+ * {@link #readMultiscale} also lists the label images of the group, through
+ * {@link #addLabelImageNames}, while it still has the group open.
  * The two {@code try*} hooks return {@code null} to mean "not applicable, try
  * the next thing" rather than throwing, so that declining is cheap and cannot be
  * confused with a genuine read failure.
@@ -122,8 +122,7 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	 * <p>
 	 * Reads {@code inputUri} as a multiscales group via
 	 * {@link #readMultiscale}, falling back to {@link #readSingleArray} when that
-	 * reports the node carries no multiscales metadata. A multiscales group also
-	 * gets its {@link PyramidContents#labelImageNames()}.
+	 * reports the node carries no multiscales metadata.
 	 */
 	@Override
 	public final < T extends NativeType< T > & RealType< T > > PyramidContents< T > read( final URI inputUri,
@@ -160,10 +159,9 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 	private < T extends NativeType< T > & RealType< T > > PyramidContents< T > readMultiscaleOrSingleArray(
 			final URI inputUri, final ReadOptions options )
 	{
-		final PyramidContents< T > contents;
 		try
 		{
-			contents = readMultiscale( inputUri, options );
+			return readMultiscale( inputUri, options );
 		}
 		catch ( NotAMultiscaleImageException e )
 		{
@@ -171,40 +169,39 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 			// multiscales group. Read it as a one-level pyramid instead.
 			return readSingleArray( inputUri, options );
 		}
-		return contents.withLabelImageNames( labelImageNamesOf( inputUri, contents, options ) );
 	}
 
 	/**
+	 * Adds the label images of the multiscales group at {@code imageUri} to its
+	 * {@code contents}, as named by the {@code labels} key of its {@code labels/}
+	 * group. For {@link #readMultiscale} to call while it still has the group open,
+	 * so the lookup needs no second open.
+	 * <p>
 	 * Skips the lookup for a label image (no labels of its own) and for an
 	 * archive (its label images cannot be addressed yet). A failing lookup is
 	 * logged and yields no names, since labels must not keep the image from
 	 * opening.
-	 */
-	private List< String > labelImageNamesOf( final URI imageUri, final PyramidContents< ? > contents,
-			final ReadOptions options )
-	{
-		if ( contents.labelMetadata() != null || ZarrUtils.isOzxArchive( imageUri ) )
-			return Collections.emptyList();
-		try
-		{
-			return readLabelImageNames( imageUri, options );
-		}
-		catch ( RuntimeException e )
-		{
-			logger.warn( "Could not list the label images of {}: {}", imageUri, e.getMessage() );
-			return Collections.emptyList();
-		}
-	}
-
-	/**
-	 * Lists the label images of the multiscales group at {@code imageUri}, as
-	 * named by the {@code labels} key of its {@code labels/} group.
 	 *
 	 * @param imageUri location of the multiscales group
-	 * @param options the options the image was read with
-	 * @return the names, or an empty list if there is no {@code labels/} group
+	 * @param contents the group as read so far
+	 * @param lookup lists the names, or returns an empty list if there is no {@code labels/} group
+	 * @return {@code contents} with the names of its label images
 	 */
-	protected abstract List< String > readLabelImageNames( URI imageUri, ReadOptions options );
+	protected final < T extends NativeType< T > & RealType< T > > PyramidContents< T > addLabelImageNames(
+			final URI imageUri, final PyramidContents< T > contents, final Callable< List< String > > lookup )
+	{
+		if ( contents.labelMetadata() != null || ZarrUtils.isOzxArchive( imageUri ) )
+			return contents;
+		try
+		{
+			return contents.withLabelImageNames( lookup.call() );
+		}
+		catch ( Exception e )
+		{
+			logger.warn( "Could not list the label images of {}: {}", imageUri, e.getMessage() );
+			return contents;
+		}
+	}
 
 	/**
 	 * Refuses a dataset whose declared OME-Zarr version this backend does not
@@ -235,7 +232,8 @@ public abstract class AbstractPyramidBackend implements PyramidBackend
 
 	/**
 	 * Reads the multiscales group at {@code inputUri} as a pyramid with one level
-	 * per resolution described by its multiscales metadata.
+	 * per resolution described by its multiscales metadata, with its label images
+	 * added by {@link #addLabelImageNames}.
 	 *
 	 * @param <T> pixel type
 	 * @param inputUri location of the OME-Zarr node to read

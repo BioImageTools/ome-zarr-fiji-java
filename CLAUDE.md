@@ -212,9 +212,10 @@ whole dataset — this matters because `OmeZarr` caches one instance for every o
 backend also exposes a static `readPyramid(URI)` convenience entry point for outside API users — not named `read`,
 because Java forbids a static method hiding an inherited instance method.
 
-**Label images (issue #205)** are discovered in `read`, not by a public backend method: after `readMultiscale` the
-template calls a fourth hook, `readLabelImageNames`, and adds the names to the result
-(`PyramidContents.labelImageNames()`), the way `omero` travels with it. It costs one metadata request per open (a 404
+**Label images (issue #205)** are discovered in `read`, not by a public backend method: `readMultiscale` adds the names
+to its result (`PyramidContents.labelImageNames()`) through the template's `addLabelImageNames`, the way `omero`
+travels with it. It does so while it still has the group open. A separate `readLabelImageNames` hook opened the image a
+second time and was removed for that. It costs one metadata request per open (a 404
 when there is no `labels/` group), and a failure is logged rather than thrown, since labels must not keep the image
 from opening. Only names are read, not the label images themselves: each one is a full multiscale image of its own,
 read with `read( uri/labels/<name> )` when a caller wants it. The lookup is skipped for a label image (one with
