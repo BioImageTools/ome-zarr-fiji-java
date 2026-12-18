@@ -864,7 +864,7 @@ public class OmeZarr
 	private void showNonZarrError( final Exception e )
 	{
 		errorHandler.accept( "Could not open dataset as image: " + inputUri + "\n\n"
-				+ "The opener for OME-Zarr only supports locations that contains OME-Zarr metadata, i.e. .zattrs, .zgroup, or zarr.json files."
+				+ "The opener for OME-Zarr only supports locations that contains OME-Zarr metadata, i.e. zarr.json, .zgroup or .zarray files."
 				+ detailsParagraph( e ) );
 		logger.warn( "Could not open dataset image: {}. Error message: {}", inputUri, e.getMessage() );
 	}

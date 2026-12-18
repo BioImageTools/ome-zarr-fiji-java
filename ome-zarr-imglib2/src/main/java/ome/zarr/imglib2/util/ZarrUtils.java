@@ -64,13 +64,13 @@ public class ZarrUtils
 	 * location is sufficient to identify it as a Zarr dataset root.
 	 * Ordered v3-first so newer datasets are recognised on the first probe.
 	 */
-	static final String[] METADATA_FILES = { "zarr.json", ".zgroup", ".zarray", ".zattrs" };
+	static final String[] METADATA_FILES = { "zarr.json", ".zgroup", ".zarray" };
 
 	/** Extension of a zipped OME-Zarr archive: one ZIP file holding the whole dataset. */
 	public static final String OZX_EXTENSION = ".ozx";
 
 	private static final String NO_METADATA_FOUND_AT =
-			"No Zarr metadata (zarr.json, .zgroup, .zarray or .zattrs) found at: ";
+			"No Zarr metadata (zarr.json, .zgroup or .zarray) found at: ";
 
 	private ZarrUtils()
 	{
@@ -82,7 +82,7 @@ public class ZarrUtils
 	 * <p>
 	 * The method checks for the presence of well-known Zarr (and consequently OME-Zarr) metadata files:
 	 * <ul>
-	 *   <li>{@code .zgroup}, {@code .zattrs} or {@code .zarray} for Zarr v2</li>
+	 *   <li>{@code .zgroup} or {@code .zarray} for Zarr v2</li>
 	 *   <li>{@code zarr.json} for Zarr v3</li>
 	 * </ul>
 	 * The existence of any one of these files is considered sufficient to
