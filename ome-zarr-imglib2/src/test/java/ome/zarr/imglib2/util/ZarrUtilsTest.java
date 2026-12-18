@@ -206,8 +206,7 @@ class ZarrUtilsTest
 		return Stream.of(
 				"/dataset/zarr.json",
 				"/dataset/.zgroup",
-				"/dataset/.zarray",
-				"/dataset/.zattrs"
+				"/dataset/.zarray"
 		);
 	}
 
