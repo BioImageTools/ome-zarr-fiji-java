@@ -160,6 +160,27 @@ access on AWS. The remaining SDK wiring (`defaultProfileName` for region and `en
 chain with anonymous fallback) is duplicated in `S3StoreFactory` and `N5PyramidBackend.configureS3`, because no module
 both backends share may depend on the AWS SDK.
 
+**Private buckets addressed by `https:` URL** get the same profile, on every entry route and in both backends. What
+marks such a URL is one SDK-free probe, `S3Endpoints.isPrivateBucket` in `ome-zarr-imglib2` (n5-factory's
+`isS3EndpointHttp`, restricted to a 403): an anonymous request answered with 403 plus an `x-amz-*` header. Its
+check of the `AccessDenied` body was dropped, since every endpoint seen sends the header.
+**Only such a URL is read through S3 with the profile.** Every other `https:` URL, public S3
+included, stays anonymous, because a profile's keys sent to a public bucket on another endpoint make it refuse the
+request. Hence N5 gets `configureS3` for `https:` only with a named profile and only after the probe, while without a
+profile it keeps n5-universe's own S3 detection. zarr-java reads `http(s):` anonymously first and probes only after a
+failed open, so public datasets pay no extra request. A private bucket is read with `S3StoreFactory.create` (endpoint =
+the URL's host, bucket = first path segment, path-style), or with `HttpStore` when the AWS SDK is missing.
+`ZarrUtils.checkZarr` cannot look into such a bucket, so after an all-403 search it lets the URL pass, as paste does for
+`s3:`, and the backend reports what remains. When all `HEAD`s were refused with `x-amz-*` headers it needs no
+probe. The `AwsProfileNotFoundException` check covers these URLs too. A missing profile is checked before the probe, so
+it costs nothing when the profile exists.
+
+**`S3Endpoints` remembers every answer for the session**, so `checkZarr`, both backends and the profile check share it:
+a known private bucket costs no `HEAD` and no probe on later opens, and goes to S3 straight away. It is keyed **per
+location, not per bucket**, and holds for everything below it. A public bucket that forbids listing answers 403 for a
+missing key, so one mistyped URL must not mark the whole bucket private. A probe without an answer (timeout, network
+error) is not remembered.
+
 An installation without the AWS SDK on the classpath (Fiji-Stable) only notices when the first `s3:` URI is opened —
 see `S3StoreFactory` under `ome-zarr-zarrjava` for the lazy-loading rule and the `S3SupportUnavailableException` it
 throws so the user gets a "get Fiji-Latest" message instead of a linkage stack trace.
@@ -191,9 +212,10 @@ whole dataset — this matters because `OmeZarr` caches one instance for every o
 backend also exposes a static `readPyramid(URI)` convenience entry point for outside API users — not named `read`,
 because Java forbids a static method hiding an inherited instance method.
 
-**Label images (issue #205)** are discovered in `read`, not by a public backend method: after `readMultiscale` the
-template calls a fourth hook, `readLabelImageNames`, and adds the names to the result
-(`PyramidContents.labelImageNames()`), the way `omero` travels with it. It costs one metadata request per open (a 404
+**Label images (issue #205)** are discovered in `read`, not by a public backend method: `readMultiscale` adds the names
+to its result (`PyramidContents.labelImageNames()`) through the template's `addLabelImageNames`, the way `omero`
+travels with it. It does so while it still has the group open. A separate `readLabelImageNames` hook opened the image a
+second time and was removed for that. It costs one metadata request per open (a 404
 when there is no `labels/` group), and a failure is logged rather than thrown, since labels must not keep the image
 from opening. Only names are read, not the label images themselves: each one is a full multiscale image of its own,
 read with `read( uri/labels/<name> )` when a caller wants it. The lookup is skipped for a label image (one with
@@ -380,11 +402,12 @@ registered) would be the alternative. Java package names stay `ome.zarr.*` throu
   skipped with a warning so the image still opens in its intrinsic space. v0.6 scenes are not read yet.
 
   Every AWS SDK reference lives in the package-private `S3StoreFactory` (the AWS SDK arrives transitively via
-  zarr-java), so the SDK is loaded only when an `s3:` URI is actually opened; `file:`/`http(s):` datasets never touch
-  it. Keep `ZarrJavaPyramidBackend` AWS-free — `catch` clauses included: a handler's exception type is resolved when
+  zarr-java), so the SDK is loaded only when S3 is actually read: an `s3:` URI, or an `http(s):` URL whose anonymous
+  request an S3 endpoint refuses with 403 (a private bucket addressed by URL, like N5 reads it). Public `http(s):`
+  datasets and `file:` never touch it, and without the SDK such a URL stays plain HTTP. Keep `ZarrJavaPyramidBackend` AWS-free — `catch` clauses included: a handler's exception type is resolved when
   the class is *verified*, not when the handler runs, so `catch ( SdkException e )` there would load AWS classes on
   every open. Hence `openMultiscaleImage` catches `RuntimeException` and delegates the `instanceof SdkException` test
-  to `S3StoreFactory.isSdkException`, guarded by an `isS3( uri ) &&` short-circuit that keeps every other scheme from
+  to `S3StoreFactory.isSdkException`, guarded by a `ZarrUtils.isS3( uri ) &&` short-circuit that keeps every other scheme from
   resolving that call. The flip side of lazy loading is that an installation without the AWS SDK (Fiji-Stable) only
   notices on the first `s3:` open: linking `S3StoreFactory` then throws `NoClassDefFoundError`. `createS3Store` catches
   that and throws `S3SupportUnavailableException` (in `ome-zarr-imglib2`, extends `StoreAccessException`), which

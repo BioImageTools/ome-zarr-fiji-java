@@ -293,6 +293,13 @@
 						<breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
 						<ignoreMissingClasses>true</ignoreMissingClasses>
 						<ignoreMissingOldVersion>true</ignoreMissingOldVersion>
+						<excludes>
+							<!-- Deliberate: the label lookup moved into readMultiscale (PR #227). No downstream -->
+							<!-- project subclasses AbstractPyramidBackend. Drop after the next release. -->
+							<exclude>ome.zarr.imglib2.AbstractPyramidBackend#readLabelImageNames(java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
+							<exclude>ome.zarr.n5.N5PyramidBackend#readLabelImageNames(java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
+							<exclude>ome.zarr.zarrjava.ZarrJavaPyramidBackend#readLabelImageNames(java.net.URI,ome.zarr.imglib2.ReadOptions)</exclude>
+						</excludes>
 					</parameter>
 				</configuration>
 			</plugin>

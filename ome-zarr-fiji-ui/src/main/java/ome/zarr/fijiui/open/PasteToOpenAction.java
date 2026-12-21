@@ -76,7 +76,7 @@ public class PasteToOpenAction
 		// for detection.
 		// It is skipped because the actual open method creates the client it needs anyway
 		// and reports and error if the location turns out not to be OME-Zarr.
-		if ( !"s3".equalsIgnoreCase( uri.getScheme() ) )
+		if ( !ZarrUtils.isS3( uri ) )
 		{
 			try
 			{

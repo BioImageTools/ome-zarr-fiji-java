@@ -95,6 +95,7 @@ import ome.zarr.imglib2.exceptions.MultiImageDatasetException;
 import ome.zarr.imglib2.exceptions.NotAMultiscaleImageException;
 import ome.zarr.imglib2.exceptions.UnsupportedOmeVersionException;
 import ome.zarr.imglib2.exceptions.PyramidLevelAccessException;
+import ome.zarr.imglib2.s3.S3Endpoints;
 import ome.zarr.imglib2.s3.exceptions.S3SupportUnavailableException;
 import ome.zarr.imglib2.exceptions.StoreAccessException;
 import ome.zarr.imglib2.AbstractPyramidBackend;
@@ -127,8 +128,9 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 	}
 
 	/**
-	 * @param awsProfile the AWS profile for {@code s3:} URIs, or {@code null} for
-	 *   the AWS SDK default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
+	 * @param awsProfile the AWS profile for {@code s3:} URIs and for {@code http(s):} URLs
+	 *   of S3 endpoints that refuse anonymous access, or {@code null} for the AWS SDK
+	 *   default; see {@link AbstractPyramidBackend#AbstractPyramidBackend(String)}
 	 */
 	public ZarrJavaPyramidBackend( final String awsProfile )
 	{
@@ -204,7 +206,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final Omero omero = convertOmero( multiscaleImage.getOmeroMetadata() );
 		final ome.zarr.imglib2.metadata.ImageLabel labelMetadata = convertImageLabel( imageLabelOf( multiscaleImage ) );
 
-		return PyramidContents.< T >builder()
+		final PyramidContents< T > contents = PyramidContents.< T >builder()
 				.name( name )
 				.type( type )
 				.transforms( transforms )
@@ -213,19 +215,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 				.omero( omero )
 				.labelMetadata( labelMetadata )
 				.build();
-	}
-
-	@Override
-	protected List< String > readLabelImageNames( final URI imageUri, final ReadOptions options )
-	{
-		try
-		{
-			return openMultiscaleImage( imageUri, options ).getLabels();
-		}
-		catch ( IOException | ZarrException e )
-		{
-			throw new StoreAccessException( imageUri.toString(), e );
-		}
+		return addLabelImageNames( inputUri, contents, multiscaleImage::getLabels );
 	}
 
 	/**
@@ -325,6 +315,34 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			throw new IllegalArgumentException( NO_LOCATION_MESSAGE );
 		try
 		{
+			return openMultiscaleImageOnce( uri, options );
+		}
+		catch ( NotAMultiscaleImageException | StoreAccessException e )
+		{
+			if ( !isNewlyFoundPrivateBucket( uri ) )
+				throw e;
+			return openMultiscaleImageOnce( uri, options );
+		}
+	}
+
+	/**
+	 * Whether a failed anonymous read of {@code uri} is to be retried through S3:
+	 * it was not known yet to be a private bucket, but the probe says it is.
+	 * Probing only after a failure keeps public {@code http(s):} datasets free of
+	 * the extra request. {@link S3Endpoints} remembers the answer.
+	 */
+	private static boolean isNewlyFoundPrivateBucket( final URI uri )
+	{
+		if ( !ZarrUtils.isHttp( uri ) || S3Endpoints.isKnownPrivateBucket( uri ) || !S3Endpoints.isPrivateBucket( uri ) )
+			return false;
+		logger.debug( "Anonymous access to {} refused by an S3 endpoint, reading it through S3.", uri );
+		return true;
+	}
+
+	private MultiscaleImage openMultiscaleImageOnce( final URI uri, final ReadOptions options )
+	{
+		try
+		{
 			return openMultiscaleImageFromHandle( resolveHandle( uri ), uri, options );
 		}
 		catch ( StoreException e )
@@ -338,9 +356,26 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		}
 		catch ( RuntimeException e )
 		{
-			if ( isS3( uri ) && S3StoreFactory.isSdkException( e ) )
+			if ( mayUseS3( uri ) && isSdkException( e ) )
 				throw new StoreAccessException( uri.toString(), e );
 			throw e;
+		}
+	}
+
+	/**
+	 * Whether {@code e} comes from the AWS SDK. Without the SDK it cannot, and linking
+	 * {@link S3StoreFactory} would fail: an {@code http(s):} URL reaches this on
+	 * Fiji-Stable too.
+	 */
+	private static boolean isSdkException( final RuntimeException e )
+	{
+		try
+		{
+			return S3StoreFactory.isSdkException( e );
+		}
+		catch ( NoClassDefFoundError noSdk )
+		{
+			return false;
 		}
 	}
 
@@ -376,11 +411,39 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		final String scheme = uri.getScheme();
 		if ( scheme == null || "file".equalsIgnoreCase( scheme ) )
 			return new FilesystemStore( Paths.get( uri ) );
-		if ( "http".equalsIgnoreCase( scheme ) || "https".equalsIgnoreCase( scheme ) )
-			return new HttpStore( uri.toString() );
-		if ( isS3( uri ) )
+		if ( ZarrUtils.isHttp( uri ) )
+			return httpStoreFor( uri );
+		if ( ZarrUtils.isS3( uri ) )
 			return createS3Store( uri );
 		throw new IllegalArgumentException( "Unsupported URI scheme '" + scheme + "' for OME-Zarr location: " + uri );
+	}
+
+	/**
+	 * A plain {@link HttpStore}, unless the bucket of {@code uri} is known to refuse
+	 * anonymous access: then an {@code S3Store} for it, so that the AWS credentials
+	 * apply. Without the AWS SDK it stays an {@code HttpStore}, whose refused reads
+	 * are then reported as such.
+	 */
+	private Store httpStoreFor( final URI uri )
+	{
+		if ( S3Endpoints.isKnownPrivateBucket( uri ) )
+		{
+			try
+			{
+				return S3StoreFactory.create( uri, getAwsProfile() );
+			}
+			catch ( NoClassDefFoundError e )
+			{
+				logger.debug( "No AWS SDK, reading {} anonymously over HTTP.", uri );
+			}
+		}
+		return new HttpStore( uri.toString() );
+	}
+
+	/** Whether reading {@code uri} may go through S3, and its failures may come from the AWS SDK. */
+	private static boolean mayUseS3( final URI uri )
+	{
+		return ZarrUtils.isS3( uri ) || ZarrUtils.isHttp( uri );
 	}
 
 	private Store createS3Store( final URI uri )
@@ -393,11 +456,6 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		{
 			throw new S3SupportUnavailableException( uri.toString(), e );
 		}
-	}
-
-	private static boolean isS3( final URI uri )
-	{
-		return "s3".equalsIgnoreCase( uri.getScheme() );
 	}
 
 	private MultiscaleImage openMultiscaleImageFromHandle( final StoreHandle handle, final URI uri,
