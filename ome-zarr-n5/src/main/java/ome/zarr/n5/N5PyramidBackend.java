@@ -253,7 +253,7 @@ public class N5PyramidBackend extends AbstractPyramidBackend
 			throw new ZipArchiveUnsupportedException( uri.toString(), NAME );
 
 		final N5Factory factory = new N5Factory();
-		if ( "s3".equalsIgnoreCase( uri.getScheme() ) )
+		if ( ZarrUtils.isS3( uri ) )
 			factory.s3Configuration( this::configureS3 );
 		return factory.openReader( uri.toString() );
 	}

@@ -268,6 +268,15 @@ public class ZarrUtils
 	}
 
 	/**
+	 * @param uri a location, or {@code null}
+	 * @return whether {@code uri} has the scheme {@code s3}
+	 */
+	public static boolean isS3( final URI uri )
+	{
+		return uri != null && "s3".equalsIgnoreCase( uri.getScheme() );
+	}
+
+	/**
 	 * Whether {@code uri} names a zipped OME-Zarr archive ({@link #OZX_EXTENSION}),
 	 * i.e. whether its last path segment carries that extension
 	 * (case-insensitively; a trailing slash makes no difference).

@@ -338,7 +338,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		}
 		catch ( RuntimeException e )
 		{
-			if ( isS3( uri ) && S3StoreFactory.isSdkException( e ) )
+			if ( ZarrUtils.isS3( uri ) && S3StoreFactory.isSdkException( e ) )
 				throw new StoreAccessException( uri.toString(), e );
 			throw e;
 		}
@@ -378,7 +378,7 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 			return new FilesystemStore( Paths.get( uri ) );
 		if ( ZarrUtils.isHttp( uri ) )
 			return new HttpStore( uri.toString() );
-		if ( isS3( uri ) )
+		if ( ZarrUtils.isS3( uri ) )
 			return createS3Store( uri );
 		throw new IllegalArgumentException( "Unsupported URI scheme '" + scheme + "' for OME-Zarr location: " + uri );
 	}
@@ -393,11 +393,6 @@ public class ZarrJavaPyramidBackend extends AbstractPyramidBackend
 		{
 			throw new S3SupportUnavailableException( uri.toString(), e );
 		}
-	}
-
-	private static boolean isS3( final URI uri )
-	{
-		return "s3".equalsIgnoreCase( uri.getScheme() );
 	}
 
 	private MultiscaleImage openMultiscaleImageFromHandle( final StoreHandle handle, final URI uri,

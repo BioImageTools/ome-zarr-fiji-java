@@ -384,7 +384,7 @@ registered) would be the alternative. Java package names stay `ome.zarr.*` throu
   it. Keep `ZarrJavaPyramidBackend` AWS-free — `catch` clauses included: a handler's exception type is resolved when
   the class is *verified*, not when the handler runs, so `catch ( SdkException e )` there would load AWS classes on
   every open. Hence `openMultiscaleImage` catches `RuntimeException` and delegates the `instanceof SdkException` test
-  to `S3StoreFactory.isSdkException`, guarded by an `isS3( uri ) &&` short-circuit that keeps every other scheme from
+  to `S3StoreFactory.isSdkException`, guarded by a `ZarrUtils.isS3( uri ) &&` short-circuit that keeps every other scheme from
   resolving that call. The flip side of lazy loading is that an installation without the AWS SDK (Fiji-Stable) only
   notices on the first `s3:` open: linking `S3StoreFactory` then throws `NoClassDefFoundError`. `createS3Store` catches
   that and throws `S3SupportUnavailableException` (in `ome-zarr-imglib2`, extends `StoreAccessException`), which

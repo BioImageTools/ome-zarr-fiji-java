@@ -130,6 +130,16 @@ class ZarrUtilsTest
 	}
 
 	@Test
+	void isS3TestsOnlyTheScheme()
+	{
+		assertTrue( ZarrUtils.isS3( URI.create( "s3://bucket/a.zarr" ) ) );
+		assertTrue( ZarrUtils.isS3( URI.create( "S3://bucket/a.zarr" ) ) );
+		assertFalse( ZarrUtils.isS3( URI.create( "https://s3.example.org/bucket/a.zarr" ) ) );
+		assertFalse( ZarrUtils.isS3( URI.create( "/data/s3/a.zarr" ) ) );
+		assertFalse( ZarrUtils.isS3( null ) );
+	}
+
+	@Test
 	void rejectsMalformedFileUri()
 	{
 		// jar: URIs throw FileSystemNotFoundException from Paths.get(URI); the
