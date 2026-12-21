@@ -74,7 +74,7 @@ onto that window and shows up there as a second source, overlaid on the spots:
     * Without a chosen profile, your ambient AWS credentials are used (environment variables, `~/.aws/credentials`,
       instance profile, etc.), falling back to anonymous access; the region is then always `us-east-1`.
 * Three entry points:
-    * Paste with `CTRL` / `CMD` / `SHIFT` + `V` (requires FIJI latest)
+    * Paste with `CTRL` / `CMD` / `SHIFT` + `V`
     * Paste via menu: Plugins -> OME-Zarr -> Paste OME-Zarr URI
     * Paste via button in FIJI: ![fiji_paste_button.png](doc/readme/fiji_paste_button.png)
 
@@ -116,7 +116,7 @@ settings. `s3://` is not supported here. The command opens no dialog and does no
 ### Fiji links (`fiji://`)
 
 A `fiji://` link on a web page opens an OME-Zarr in Fiji, honoring the same
-[default opening behavior](#default-opening-behavior) as drag & drop and paste. It needs Fiji-Latest with the [OME-Zarr update site](#fiji-update-site). A link such as
+[default opening behavior](#default-opening-behavior) as drag & drop and paste. It needs the [OME-Zarr update site](#fiji-update-site). A link such as
 
 ```
 fiji://open/url?p=https://livingobjects.ebi.ac.uk/idr/zarr/v0.5/idr0033A/BR00109990_C2.zarr/0
@@ -134,7 +134,7 @@ What a click does currently depends on the operating system:
 
 This is a known `fiji-links` limitation. Making Windows and Linux reuse the running Fiji, as macOS does, is planned.
 
-Fiji-Latest registers itself for Fiji links automatically. If you have several Fiji installations, or the links do not
+Fiji registers itself for Fiji links automatically. If you have several Fiji installations, or the links do not
 work, check the *Enable web links* setting in `Edit -> Options -> Desktop...`:
 
 * **Windows, Linux:** *Enable web links* is a checkbox. Tick it in the Fiji installation that should handle the links.
@@ -261,7 +261,7 @@ We support two backends for reading OME-Zarrs:
 | [v0.6](https://ngff.openmicroscopy.org/specifications/0.6/index.html) | v3   | ✓ [zarr-java backend](#reader-backend) only, no scenes |
 | [v0.5](https://ngff.openmicroscopy.org/0.5/index.html) | v3   | ✓                                                      |
 | [v0.4](https://ngff.openmicroscopy.org/0.4/index.html) | v2   | ✓                                                      |
-| [v0.3](https://ngff.openmicroscopy.org/0.3/index.html) | v2   | ✓ [N5 backend](#reader-backend) only, i.e. Fiji-Latest |
+| [v0.3](https://ngff.openmicroscopy.org/0.3/index.html) | v2   | ✓ [N5 backend](#reader-backend) only                   |
 | ≤ v0.2                                                 | v2   | ✗                                                      |
 
 Images may be 2D (xy), 3D (xyc, xyt, xyz), 4D (xyct, xyzc, xyzt) or 5D (xyzct).
@@ -333,18 +333,9 @@ shown as grey values, since their `image-label` metadata is read for v0.5 and la
   the N5 backend reads v0.3 – v0.5 but not v0.6.
 * The rotations and affines of OME-Zarr v0.6 are applied in BigDataViewer only. ImageJ shows the image unrotated, with
   the pixel size of its resolution level.
-* Several features need Fiji-Latest. If you hit one of them on Fiji-Stable, please switch to
-  [Fiji-Latest](https://imagej.net/software/fiji/downloads).
-
-| Feature                                       | Fiji-Latest | Fiji-Stable | Why                                                                                                                                                                      |
-|-----------------------------------------------|:-----------:|:-----------:|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Drag & drop, dialogs, opening in ImageJ / BDV |     ✓      |     ✓      |                                                                                                                                                                          |
-| zarr-java backend (the default)               |     ✓      |     ✓      | shipped via the OME-Zarr update site                                                                                                                                     |
-| N5 backend, and thus OME-Zarr v0.3            |     ✓      |     ✗      | Fiji-Stable's N5 jars are too old. Updating them by hand (see [manual installation](#n5-backend)) works but breaks other plugins that depend on N5, e.g. **BigStitcher** |
-| `s3://` URIs                                  |     ✓      |     ✗      | no AWS SDK in Fiji-Stable; reported as a message when you try                                                                                                            |
-| Paste with `CTRL` / `CMD` / `SHIFT` + `V`     |     ✓      |     ✗      | the keyboard hook needs a newer SciJava; use the menu or the toolbar button instead                                                                                      |
-| `fiji://` links                               |     ✓      |     ✗      | the handler (`fiji-links`) ships with Fiji-Latest only                                                                                                                   |
-| Blosc-compressed OME-Zarrs on macOS           |     ✓      |     ✗      | the older stack cannot load the native Blosc library                                                                                                                     |
+* Fiji-Stable (Java 8) is retired and no longer supported. 0.11.3 is the last release that runs on it. Newer releases
+  need [Fiji](https://imagej.net/software/fiji/downloads) (formerly Fiji-Latest) with Java 21. If you still use
+  Fiji-Stable, `Help -> Update...` offers to upgrade it.
 
 # Example data
 
@@ -388,10 +379,7 @@ On top of those five, a number of third-party `.jar` files are needed. Which one
 
 * **N5 backend** needs the N5 library stack (`n5`, `n5-universe`, `n5-zarr`) plus the Fiji
   plugin `n5-viewer_fiji`.
-    * **Fiji-Latest** ships these artifacts, so there is usually nothing to do.
-    * **Fiji-Stable** ships older versions that have to be updated to the ones listed below. Be aware that other Fiji
-      plugins depend on N5 as well, e.g. BigStitcher. Thus, updating the N5 jars in a Fiji-Stable installation may
-      break them. If you can, use Fiji-Latest, or keep a separate Fiji installation for OME-Zarr work.
+    * Fiji ships these artifacts, so there is usually nothing to do.
 * **zarr-java backend** (the default) needs `zarr-java` 0.6.0 and two of its dependencies (the Blosc codec and a
   Jackson module), none of which Fiji ships.
 
